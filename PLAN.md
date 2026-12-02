@@ -140,6 +140,8 @@ CtsvEditor.sln
 - Light/dark theme following Windows; per-monitor DPI.
 - Detect when the file changes outside the app and offer to reload.
 - Settings: default encoding, font, whether freeze settings are remembered.
+- Font size: View → Zoom In / Zoom Out / Reset (Ctrl+mouse wheel, Ctrl+= to zoom in, Ctrl+0 to reset; zoom out needs a different key because Ctrl+− already deletes rows), applied to the grid and remembered between sessions.
+- Export to HTML: File → Export to HTML… writes one stand-alone `.html` file (data, styles and script all inside it; no internet or other files needed) that opens in any browser as a read-only viewer: column titles, row numbers, and a frozen header row while scrolling. Plain text only: cell text is HTML-escaped so nothing in the data can run as code. Exports the rows currently shown (respecting filters and sort order) — to confirm when built.
 
 ### Phase 5 — Ship
 - Installer (MSIX or Inno Setup) or self-contained single-file exe.
