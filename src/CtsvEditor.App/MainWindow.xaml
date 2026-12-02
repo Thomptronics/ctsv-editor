@@ -9,7 +9,7 @@
         Title="{Binding WindowTitle}"
         Width="1100" Height="700"
         AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop"
-        Closing="Window_Closing">
+        Closing="Window_Closing" PreviewKeyDown="Window_PreviewKeyDown">
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
@@ -31,6 +31,14 @@
         <CommandBinding Command="ApplicationCommands.SaveAs" Executed="SaveAs_Executed" CanExecute="HasDocument_CanExecute" />
         <CommandBinding Command="ApplicationCommands.Undo" Executed="Undo_Executed" CanExecute="Undo_CanExecute" />
         <CommandBinding Command="ApplicationCommands.Redo" Executed="Redo_Executed" CanExecute="Redo_CanExecute" />
+        <CommandBinding Command="local:AppCommands.CloseTab" Executed="CloseTab_Executed" CanExecute="HasTabs_CanExecute" />
+        <CommandBinding Command="local:AppCommands.NextTab" Executed="NextTab_Executed" CanExecute="HasTabs_CanExecute" />
+        <CommandBinding Command="local:AppCommands.PreviousTab" Executed="PreviousTab_Executed" CanExecute="HasTabs_CanExecute" />
+        <CommandBinding Command="local:AppCommands.ZoomIn" Executed="ZoomIn_Executed" />
+        <CommandBinding Command="local:AppCommands.ZoomOut" Executed="ZoomOut_Executed" />
+        <CommandBinding Command="local:AppCommands.ZoomReset" Executed="ZoomReset_Executed" />
+        <CommandBinding Command="local:AppCommands.ExportHtml" Executed="ExportHtml_Executed" CanExecute="Document_CanExecute" />
+        <CommandBinding Command="local:AppCommands.Settings" Executed="Settings_Executed" />
         <CommandBinding Command="ApplicationCommands.Find" Executed="Find_Executed" CanExecute="Document_CanExecute" />
         <CommandBinding Command="ApplicationCommands.Replace" Executed="Replace_Executed" CanExecute="Document_CanExecute" />
         <CommandBinding Command="local:AppCommands.FindNext" Executed="FindNextCommand_Executed" CanExecute="Document_CanExecute" />
@@ -48,12 +56,19 @@
 
     <DockPanel>
         <Menu DockPanel.Dock="Top">
-            <MenuItem Header="_File">
+            <MenuItem x:Name="FileMenu" Header="_File" SubmenuOpened="FileMenu_SubmenuOpened">
                 <MenuItem Header="_Open…" Command="ApplicationCommands.Open" />
+                <MenuItem x:Name="RecentMenu" Header="Recent _Files">
+                    <MenuItem Header="(none)" IsEnabled="False" />
+                </MenuItem>
                 <MenuItem x:Name="ReopenMenu" Header="_Reopen with Encoding" IsEnabled="{Binding HasDocument}" />
+                <MenuItem Header="_Close" Command="local:AppCommands.CloseTab" />
                 <Separator />
                 <MenuItem Header="_Save" Command="ApplicationCommands.Save" />
                 <MenuItem Header="Save _As…" Command="ApplicationCommands.SaveAs" InputGestureText="Ctrl+Shift+S" />
+                <MenuItem Header="_Export to HTML…" Command="local:AppCommands.ExportHtml" />
+                <Separator />
+                <MenuItem Header="Se_ttings…" Command="local:AppCommands.Settings" />
                 <Separator />
                 <MenuItem Header="E_xit" Click="Exit_Click" />
             </MenuItem>
@@ -87,6 +102,13 @@
             <MenuItem Header="_View">
                 <MenuItem Header="Freeze _Top Row" IsCheckable="True" IsChecked="{Binding FreezeTopRow}" />
                 <MenuItem Header="Freeze First _Column" IsCheckable="True" IsChecked="{Binding FreezeFirstColumn}" />
+                <Separator />
+                <MenuItem Header="Zoom _In" Command="local:AppCommands.ZoomIn" />
+                <MenuItem Header="Zoom _Out" Command="local:AppCommands.ZoomOut" />
+                <MenuItem Header="_Reset Zoom" Command="local:AppCommands.ZoomReset" />
+                <Separator />
+                <MenuItem Header="_Next Tab" Command="local:AppCommands.NextTab" InputGestureText="Ctrl+Tab" />
+                <MenuItem Header="_Previous Tab" Command="local:AppCommands.PreviousTab" InputGestureText="Ctrl+Shift+Tab" />
             </MenuItem>
         </Menu>
 
@@ -124,9 +146,43 @@
             <Separator Visibility="{Binding StatsText, Converter={x:Static local:NonEmptyToVisibility.Instance}}" />
             <StatusBarItem Content="{Binding StatsText}" />
             <StatusBarItem HorizontalAlignment="Right">
-                <TextBlock Text="{Binding StatusMessage}" Foreground="#FF404040" Margin="0,0,8,0" />
+                <TextBlock Text="{Binding StatusMessage}" Margin="0,0,8,0" />
             </StatusBarItem>
         </StatusBar>
+
+        <!-- One tab per open file. Only the headers: the grid below shows the selected file. -->
+        <ListBox x:Name="TabStrip" DockPanel.Dock="Top"
+                 ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}"
+                 Visibility="{Binding HasTabs, Converter={StaticResource BoolToVis}}"
+                 PreviewMouseDown="TabStrip_PreviewMouseDown"
+                 BorderThickness="0" Padding="2,2,2,0" Background="Transparent"
+                 ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                 KeyboardNavigation.TabNavigation="Once" AutomationProperties.Name="Open files">
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                    <Setter Property="Padding" Value="10,4,4,4" />
+                    <Setter Property="Margin" Value="0,0,2,0" />
+                    <Setter Property="MinHeight" Value="0" />
+                    <Setter Property="ToolTip" Value="{Binding ToolTip}" />
+                </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+                <DataTemplate DataType="local:DocumentTab">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding Header}" VerticalAlignment="Center" />
+                        <Button Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Margin="8,0,0,0"
+                                Padding="4" MinWidth="0" MinHeight="0" VerticalAlignment="Center"
+                                Background="Transparent" BorderThickness="0" Focusable="False"
+                                ToolTip="Close (Ctrl+W)" Click="TabCloseButton_Click" />
+                    </StackPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
 
         <Grid>
             <DataGrid x:Name="Grid"
@@ -142,8 +198,8 @@
                       SelectionUnit="CellOrRowHeader"
                       ClipboardCopyMode="ExcludeHeader"
                       GridLinesVisibility="All"
-                      HorizontalGridLinesBrush="#FFD8D8D8"
-                      VerticalGridLinesBrush="#FFD8D8D8"
+                      HorizontalGridLinesBrush="{DynamicResource Ctsv.GridLine}"
+                      VerticalGridLinesBrush="{DynamicResource Ctsv.GridLine}"
                       HeadersVisibility="All"
                       MinRowHeight="22"
                       EnableRowVirtualization="True"
@@ -191,9 +247,25 @@
                 </DataGrid.ColumnHeaderStyle>
                 <DataGrid.RowHeaderStyle>
                     <Style TargetType="DataGridRowHeader">
-                        <Setter Property="Foreground" Value="#FF606060" />
+                        <Setter Property="Foreground" Value="{DynamicResource Ctsv.RowHeaderText}" />
                         <Setter Property="Cursor" Value="SizeNS" />
                         <Setter Property="ToolTip" Value="Click to select the row; drag to move it" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <!-- Own template: the Fluent theme's row header doesn't show row numbers. -->
+                                <ControlTemplate TargetType="DataGridRowHeader">
+                                    <Border x:Name="Bd" Background="{DynamicResource Ctsv.HeaderBackground}"
+                                            BorderBrush="{DynamicResource Ctsv.GridLine}" BorderThickness="0,0,1,1">
+                                        <ContentPresenter VerticalAlignment="Center" SnapsToDevicePixels="True" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsRowSelected" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Ctsv.HeaderSelected}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
                     </Style>
                 </DataGrid.RowHeaderStyle>
                 <DataGrid.RowHeaderTemplate>
@@ -207,15 +279,15 @@
 
             <!-- Drop indicator for dragging rows (R7) -->
             <Canvas x:Name="DragOverlay" IsHitTestVisible="False">
-                <Rectangle x:Name="DropIndicator" Height="3" Fill="#FF0078D4" Visibility="Collapsed" />
+                <Rectangle x:Name="DropIndicator" Height="3" Fill="{DynamicResource Ctsv.Accent}" Visibility="Collapsed" />
             </Canvas>
 
             <TextBlock Text="Open a .csv or .tsv file (Ctrl+O), or drop one here."
                        HorizontalAlignment="Center" VerticalAlignment="Center"
-                       Foreground="Gray" FontSize="16" IsHitTestVisible="False"
+                       Foreground="{DynamicResource Ctsv.MutedText}" FontSize="16" IsHitTestVisible="False"
                        Visibility="{Binding ShowPlaceholder, Converter={StaticResource BoolToVis}}" />
 
-            <Border Background="#C0FFFFFF"
+            <Border Background="{DynamicResource Ctsv.LoadingOverlay}"
                     Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="300">
                     <TextBlock Text="{Binding LoadingText}" FontSize="14" Margin="0,0,0,8" TextTrimming="CharacterEllipsis" />

@@ -135,7 +135,17 @@ CtsvEditor.sln
 - Column stats for the selection: count, distinct, min/max/sum for numbers.
 - Later, if wanted: column operations (insert, delete, rename header, reorder).
 
-### Phase 4 — Polish
+### Phase 4 — Polish ✅ (done 2026-12-02)
+> Built as planned. Decisions made along the way:
+> - **Tabs**: each file opens in its own tab (Open accepts several files; so do drag-and-drop and the command line). Opening a file that's already open switches to its tab. Close with Ctrl+W, the tab's ✕ or a middle-click; Ctrl+Tab / Ctrl+Shift+Tab switch. Each tab keeps its own filters, column widths, current cell and scroll position. Closing the window asks about each file with unsaved changes.
+> - **Recent files**: File → Recent Files keeps the last 10, with Clear Recent Files. Files that no longer exist drop off the list when you try to open them.
+> - **Theme**: uses the Windows 11 (Fluent) look that comes with .NET 9 WPF, and follows Windows light/dark by default (Settings can force Light or Dark). The grid is restyled to stay compact like a spreadsheet, and the row headers have their own template. Message boxes are drawn by Windows and stay light.
+> - **Per-monitor DPI**: an app manifest declares PerMonitorV2, so text stays sharp when the window moves between monitors with different scaling.
+> - **Outside changes**: the app watches each open file. When the shown file changes on disk, it asks whether to reload, warning if that would discard unsaved changes. Other tabs are checked when shown. Saving in the app doesn't trigger it. A deleted or moved file gets a status-bar note instead.
+> - **Settings** (File → Settings…, saved in `%AppData%\CTSV Editor\settings.json`): theme, grid font and size, encoding for files that have no byte-order mark and aren't valid UTF-8 (Windows-1252 by default; several Western, Central European, Cyrillic, Greek, Turkish, Baltic and East Asian code pages), and whether the freeze choices are remembered.
+> - **Zoom**: View → Zoom In (Ctrl+=), Zoom Out (**Ctrl+Shift+−**, since Ctrl+− deletes rows), Reset Zoom (Ctrl+0), and Ctrl+mouse wheel. Column widths scale with the text. The size is remembered.
+> - **Export to HTML**: when filters are on, you choose to export only the rows shown or all rows. Row numbers stay the file's row numbers. The page has a frozen header and row-number column, search, click-a-title sort (numbers sort as numbers, empty cells last, a third click restores file order), and light/dark following the browser. Only rows in view are drawn, so large exports scroll smoothly. Above 5 million cells the app warns that the page may be slow. Cell text goes in as escaped JSON and is only ever shown as text, and the page's Content-Security-Policy blocks loading anything from elsewhere.
+
 - Tabs for multiple open files; recent files list.
 - Light/dark theme following Windows; per-monitor DPI.
 - Detect when the file changes outside the app and offer to reload.

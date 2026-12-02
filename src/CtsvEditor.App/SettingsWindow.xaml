@@ -1,0 +1,41 @@
+<Window x:Class="CtsvEditor.App.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Settings" Width="520" SizeToContent="Height" ResizeMode="NoResize"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="16">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Label Content="_Theme:" Target="{Binding ElementName=ThemeBox}" VerticalAlignment="Center" Padding="0,0,12,0" />
+            <ComboBox x:Name="ThemeBox" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,4" />
+
+            <Label Grid.Row="1" Content="Grid _font:" Target="{Binding ElementName=FontBox}" VerticalAlignment="Center" Padding="0,0,12,0" />
+            <ComboBox x:Name="FontBox" Grid.Row="1" Grid.Column="1" Margin="0,4" />
+            <ComboBox x:Name="SizeBox" Grid.Row="1" Grid.Column="2" Margin="8,4,0,4" Width="80"
+                      AutomationProperties.Name="Font size" ToolTip="Text size (also View → Zoom In / Zoom Out)" />
+
+            <Label Grid.Row="2" Content="_Encoding:" Target="{Binding ElementName=EncodingBox}" VerticalAlignment="Center" Padding="0,0,12,0" />
+            <ComboBox x:Name="EncodingBox" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,4" />
+        </Grid>
+        <TextBlock Foreground="{DynamicResource Ctsv.MutedText}" TextWrapping="Wrap" Margin="0,2,0,0"
+                   Text="Encoding is used for files that have no byte-order mark and aren't valid UTF-8. It applies to files opened from now on; File → Reopen with Encoding changes one file." />
+
+        <CheckBox x:Name="RememberFreeze" Margin="0,14,0,0"
+                  Content="_Remember Freeze Top Row and Freeze First Column between sessions" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+            <Button Content="OK" MinWidth="80" Padding="12,3" IsDefault="True" Click="Ok_Click" />
+            <Button Content="Cancel" MinWidth="80" Padding="12,3" Margin="8,0,0,0" IsCancel="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>

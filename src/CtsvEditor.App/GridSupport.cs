@@ -190,4 +190,27 @@ public static class AppCommands
         [new KeyGesture(Key.L, ModifierKeys.Control | ModifierKeys.Alt)]);
 
     public static RoutedUICommand ClearFilters { get; } = new("Clear All Filters", nameof(ClearFilters), typeof(AppCommands));
+
+    public static RoutedUICommand CloseTab { get; } = new("Close", nameof(CloseTab), typeof(AppCommands),
+        [new KeyGesture(Key.W, ModifierKeys.Control), new KeyGesture(Key.F4, ModifierKeys.Control)]);
+
+    public static RoutedUICommand NextTab { get; } = new("Next Tab", nameof(NextTab), typeof(AppCommands));
+
+    public static RoutedUICommand PreviousTab { get; } = new("Previous Tab", nameof(PreviousTab), typeof(AppCommands));
+
+    // Ctrl+− already deletes rows (as in Excel), so zooming out is Ctrl+Shift+−. Ctrl+mouse wheel also zooms.
+    public static RoutedUICommand ZoomIn { get; } = new("Zoom In", nameof(ZoomIn), typeof(AppCommands),
+        [new KeyGesture(Key.OemPlus, ModifierKeys.Control, "Ctrl+="), new KeyGesture(Key.OemPlus, ModifierKeys.Control | ModifierKeys.Shift),
+         new KeyGesture(Key.Add, ModifierKeys.Control | ModifierKeys.Shift)]);
+
+    public static RoutedUICommand ZoomOut { get; } = new("Zoom Out", nameof(ZoomOut), typeof(AppCommands),
+        [new KeyGesture(Key.OemMinus, ModifierKeys.Control | ModifierKeys.Shift, "Ctrl+Shift+-"),
+         new KeyGesture(Key.Subtract, ModifierKeys.Control | ModifierKeys.Shift)]);
+
+    public static RoutedUICommand ZoomReset { get; } = new("Reset Zoom", nameof(ZoomReset), typeof(AppCommands),
+        [new KeyGesture(Key.D0, ModifierKeys.Control, "Ctrl+0"), new KeyGesture(Key.NumPad0, ModifierKeys.Control)]);
+
+    public static RoutedUICommand ExportHtml { get; } = new("Export to HTML…", nameof(ExportHtml), typeof(AppCommands));
+
+    public static RoutedUICommand Settings { get; } = new("Settings…", nameof(Settings), typeof(AppCommands));
 }

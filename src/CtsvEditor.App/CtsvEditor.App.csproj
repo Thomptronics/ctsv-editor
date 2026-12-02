@@ -16,6 +16,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>CtsvEditor</AssemblyName>
     <RootNamespace>CtsvEditor.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <ItemGroup>

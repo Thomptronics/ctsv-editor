@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 
 namespace CtsvEditor.App;
 
@@ -7,11 +7,17 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        ThemeManager.Apply(AppSettings.Load().Theme);
         var window = new MainWindow();
         MainWindow = window;
         window.Show();
 
-        // CtsvEditor.exe "path\to\file.csv"
-        if (e.Args.Length > 0) _ = window.OpenFileAsync(e.Args[0]);
+        // CtsvEditor.exe "path\to\file.csv" ["another.tsv" …]: each opens in its own tab.
+        _ = OpenStartupFilesAsync(window, e.Args);
+    }
+
+    private static async Task OpenStartupFilesAsync(MainWindow window, string[] paths)
+    {
+        foreach (var path in paths) await window.OpenFileAsync(path);
     }
 }

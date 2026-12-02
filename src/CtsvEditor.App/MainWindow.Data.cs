@@ -13,8 +13,20 @@ namespace CtsvEditor.App;
 /// <summary>Phase 3: find and replace, Go To, sort, filters and selection stats.</summary>
 public partial class MainWindow : IFindHost
 {
-    private readonly Dictionary<int, ColumnFilter> _filters = [];
-    private HashSet<CsvRow>? _visibleRows;
+    private static readonly Dictionary<int, ColumnFilter> s_noFilters = [];
+
+    /// <summary>Filters on the shown tab's columns.</summary>
+    private Dictionary<int, ColumnFilter> Filters => _vm.SelectedTab?.Filters ?? s_noFilters;
+
+    /// <summary>Rows that passed the shown tab's filters when they were last applied (null = no filters).</summary>
+    private HashSet<CsvRow>? VisibleRows
+    {
+        get => _vm.SelectedTab?.VisibleRows;
+        set
+        {
+            if (_vm.SelectedTab is { } tab) tab.VisibleRows = value;
+        }
+    }
     private FindReplaceWindow? _findWindow;
     private SearchOptions? _lastSearch;
     private CsvTextColumn? _headerMenuColumn;
@@ -37,14 +49,8 @@ public partial class MainWindow : IFindHost
         Closed += (_, _) => _findWindow?.CloseForGood();
     }
 
-    /// <summary>Called when a different document is loaded: filters don't carry over.</summary>
-    private void ResetDataFeatures()
-    {
-        _filters.Clear();
-        _visibleRows = null;
-        _vm.VisibleRowCount = null;
-        _findWindow?.SetColumns(ColumnDisplayNames());
-    }
+    /// <summary>Called when a different document is shown (another tab, or a file reloaded).</summary>
+    private void OnDocumentShown() => _findWindow?.SetColumns(ColumnDisplayNames());
 
     private List<string> ColumnDisplayNames()
     {
@@ -321,17 +327,17 @@ public partial class MainWindow : IFindHost
     {
         if (Doc is null) return;
         CommitEdits();
-        _filters.TryGetValue(column, out var existing);
+        Filters.TryGetValue(column, out var existing);
         var dialog = new FilterWindow(column, ColumnDisplayNames()[column], existing) { Owner = this };
         if (dialog.ShowDialog() != true) return;
-        if (dialog.Result is { } filter) _filters[column] = filter;
-        else _filters.Remove(column);
+        if (dialog.Result is { } filter) Filters[column] = filter;
+        else Filters.Remove(column);
         ApplyFilters();
     }
 
     private void ReapplyFilters_CanExecute(object sender, CanExecuteRoutedEventArgs e)
     {
-        e.CanExecute = _filters.Count > 0;
+        e.CanExecute = Filters.Count > 0;
         e.Handled = true;
     }
 
@@ -344,7 +350,7 @@ public partial class MainWindow : IFindHost
     private void ClearFilters_Executed(object sender, ExecutedRoutedEventArgs e)
     {
         CommitEdits();
-        _filters.Clear();
+        Filters.Clear();
         ApplyFilters();
     }
 
@@ -355,10 +361,10 @@ public partial class MainWindow : IFindHost
     private void ApplyFilters()
     {
         if (Doc is not { } doc) return;
-        using (new WaitCursor()) _visibleRows = RowFilter.Apply(doc.Rows, _filters.Values);
+        using (new WaitCursor()) VisibleRows = RowFilter.Apply(doc.Rows, Filters.Values);
         RebuildGrid();
-        _vm.StatusMessage = _filters.Count == 0 ? "Filters cleared."
-            : $"Filtered by {string.Join("; ", _filters.Values.OrderBy(f => f.Column).Select(f => $"{ColumnLabel(f.Column)} {f.Describe()}"))}.";
+        _vm.StatusMessage = Filters.Count == 0 ? "Filters cleared."
+            : $"Filtered by {string.Join("; ", Filters.Values.OrderBy(f => f.Column).Select(f => $"{ColumnLabel(f.Column)} {f.Describe()}"))}.";
     }
 
     // ----- Column header menu -----
@@ -369,7 +375,7 @@ public partial class MainWindow : IFindHost
         if (_headerMenuColumn is null) e.Handled = true;   // the empty area right of the last column
         else if (sender is FrameworkElement { ContextMenu: { } menu })
             foreach (var item in menu.Items.OfType<MenuItem>().Where(i => "ClearFilter".Equals(i.Tag)))
-                item.IsEnabled = _filters.ContainsKey(_headerMenuColumn.ColumnIndex);
+                item.IsEnabled = Filters.ContainsKey(_headerMenuColumn.ColumnIndex);
     }
 
     private void HeaderSortAscending_Click(object sender, RoutedEventArgs e)
@@ -394,7 +400,7 @@ public partial class MainWindow : IFindHost
 
     private void HeaderClearFilter_Click(object sender, RoutedEventArgs e)
     {
-        if (_headerMenuColumn is { } c && _filters.Remove(c.ColumnIndex)) ApplyFilters();
+        if (_headerMenuColumn is { } c && Filters.Remove(c.ColumnIndex)) ApplyFilters();
     }
 
     private void HeaderRename_Click(object sender, RoutedEventArgs e)
@@ -405,7 +411,7 @@ public partial class MainWindow : IFindHost
     /// <summary>Column header content: the title (or letter), plus a filter mark when the column is filtered.</summary>
     private object HeaderContent(int column, string text)
     {
-        if (!_filters.TryGetValue(column, out var filter)) return text;
+        if (!Filters.TryGetValue(column, out var filter)) return text;
         var panel = new StackPanel { Orientation = Orientation.Horizontal, ToolTip = $"Filter: {filter.Describe()}" };
         panel.Children.Add(new TextBlock { Text = text });
         panel.Children.Add(new TextBlock
@@ -414,8 +420,8 @@ public partial class MainWindow : IFindHost
             FontFamily = new System.Windows.Media.FontFamily("Segoe MDL2 Assets"),
             FontWeight = FontWeights.Normal,
             Margin = new Thickness(6, 2, 0, 0),
-            Foreground = System.Windows.Media.Brushes.SteelBlue,
         });
+        ((TextBlock)panel.Children[1]).SetResourceReference(TextBlock.ForegroundProperty, ThemeKeys.Accent);
         return panel;
     }
 

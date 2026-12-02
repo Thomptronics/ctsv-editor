@@ -53,7 +53,7 @@
             <Button Content="Close" IsCancel="True" Padding="10,3" Margin="0,8,0,2" Click="Close_Click" />
         </StackPanel>
 
-        <TextBlock x:Name="ScopeNote" Grid.Row="1" Grid.ColumnSpan="2" Foreground="Gray" Margin="0,8,0,0" TextWrapping="Wrap"
+        <TextBlock x:Name="ScopeNote" Grid.Row="1" Grid.ColumnSpan="2" Foreground="{DynamicResource Ctsv.MutedText}" Margin="0,8,0,0" TextWrapping="Wrap"
                    Text="Searches the data rows shown in the grid. Column titles aren't searched." />
         <TextBlock x:Name="StatusText" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,6,0,0" TextWrapping="Wrap" FontWeight="SemiBold" />
     </Grid>

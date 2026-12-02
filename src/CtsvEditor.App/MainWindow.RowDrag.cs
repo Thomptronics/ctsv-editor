@@ -172,7 +172,7 @@ public partial class MainWindow
         }
         else
         {
-            var visible = VisibleRows();
+            var visible = RealizedRows();
             if (visible.Count == 0) return;
             bool above = p.Y < visible[0].TranslatePoint(new Point(0, 0), Grid).Y;
             var edge = above ? visible[0] : visible[^1];
@@ -194,7 +194,7 @@ public partial class MainWindow
         DropIndicator.Width = Math.Max(0, Grid.ActualWidth - SystemParameters.VerticalScrollBarWidth);
     }
 
-    private List<DataGridRow> VisibleRows()
+    private List<DataGridRow> RealizedRows()
     {
         var rows = new List<DataGridRow>();
         Collect(Grid);
@@ -215,7 +215,7 @@ public partial class MainWindow
     private double HeaderHeight() =>
         FindDescendant<DataGridColumnHeadersPresenter>(Grid) is { IsVisible: true } h ? h.ActualHeight : 0;
 
-    private double RowHeightEstimate() => VisibleRows() is { Count: > 0 } r ? r[0].ActualHeight : Grid.MinRowHeight;
+    private double RowHeightEstimate() => RealizedRows() is { Count: > 0 } r ? r[0].ActualHeight : Grid.MinRowHeight;
 
     private static T? FindAncestor<T>(object? start) where T : DependencyObject
     {
