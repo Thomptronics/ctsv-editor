@@ -88,12 +88,26 @@ public sealed class RowsView : IList
         return DocIndexAt(k);
     }
 
+    private int _lastFound = -1;
+
     public int IndexOf(object? value)
     {
         if (value is not CsvRow row) return -1;
         if (IsTitle(row)) return TitleInline ? 0 : -1;
-        int i = Document.Rows.IndexOf(row);
+        int i = FindInDocument(row);
         return i < 0 ? -1 : ViewIndexOfDoc(i);
+    }
+
+    /// <summary>
+    /// Position of a row in the document. The grid asks for one row after another (e.g. selecting a whole column
+    /// adds every row's cell in order), so look next to the last answer first instead of scanning every time.
+    /// </summary>
+    private int FindInDocument(CsvRow row)
+    {
+        var rows = Document.Rows;
+        for (int k = _lastFound; k <= _lastFound + 1; k++)
+            if (k >= 0 && k < rows.Count && ReferenceEquals(rows[k], row)) return _lastFound = k;
+        return _lastFound = rows.IndexOf(row);
     }
 
     public bool Contains(object? value) => IndexOf(value) >= 0;
@@ -167,6 +181,12 @@ public static class AppCommands
 {
     public static RoutedUICommand DeleteRows { get; } = new("Delete Row(s)", nameof(DeleteRows), typeof(AppCommands),
         [new KeyGesture(Key.OemMinus, ModifierKeys.Control, "Ctrl+-"), new KeyGesture(Key.Subtract, ModifierKeys.Control)]);
+
+    public static RoutedUICommand DeleteColumns { get; } = new("Delete Column(s)", nameof(DeleteColumns), typeof(AppCommands));
+
+    public static RoutedUICommand MoveColumnsLeft { get; } = new("Move Column(s) Left", nameof(MoveColumnsLeft), typeof(AppCommands));
+
+    public static RoutedUICommand MoveColumnsRight { get; } = new("Move Column(s) Right", nameof(MoveColumnsRight), typeof(AppCommands));
 
     public static RoutedUICommand RenameTitle { get; } = new("Rename Column Title…", nameof(RenameTitle), typeof(AppCommands));
 

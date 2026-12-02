@@ -166,7 +166,7 @@ public partial class MainWindow
     /// </summary>
     private async void CheckExternalChange()
     {
-        if (_checkingFile || !IsActive || _vm.IsLoading || _vm.SelectedTab is not { } tab) return;
+        if (_checkingFile || !IsActive || _vm.IsLoading || _vm.SelectedTab is not { Document.IsNew: false } tab) return;
         var now = FileStamp.Of(tab.Document.FilePath);
         if (now == tab.Stamp) return;
 
@@ -203,6 +203,7 @@ public partial class MainWindow
     private void FileMenu_SubmenuOpened(object sender, RoutedEventArgs e)
     {
         if (!ReferenceEquals(e.OriginalSource, FileMenu)) return;
+        ReopenMenu.IsEnabled = Doc is { IsNew: false } && !_vm.IsLoading;   // a new document has no file to reread
         RecentMenu.Items.Clear();
         int n = 0;
         foreach (var path in _settings.RecentFiles)

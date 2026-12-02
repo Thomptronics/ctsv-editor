@@ -36,7 +36,7 @@ public sealed partial class DocumentTab : ObservableObject, IDisposable
 
     public string Header => (Document.IsDirty ? "*" : "") + Document.FileName;
 
-    public string ToolTip => Document.FilePath;
+    public string ToolTip => Document.IsNew ? "New document, not saved yet" : Document.FilePath;
 
     /// <summary>Call after edits and saves so the dirty mark and path update.</summary>
     public void RefreshHeader()
@@ -84,6 +84,7 @@ public sealed partial class DocumentTab : ObservableObject, IDisposable
     /// <summary>Records the file's current size and time, and watches its folder for changes to it.</summary>
     public void TrackFile()
     {
+        if (Document.IsNew) return;   // no file on disk yet
         Stamp = FileStamp.Of(Document.FilePath);
         string? dir = Path.GetDirectoryName(Document.FilePath);
         string name = Path.GetFileName(Document.FilePath);

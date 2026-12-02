@@ -81,6 +81,19 @@ public partial class MainWindow : IFindHost
         Grid.ScrollIntoView(item, col);
     }
 
+    /// <summary>
+    /// Gives keyboard focus to the current cell itself, so typing starts editing it. Focusing the grid alone
+    /// leaves typing with nowhere to go until a cell is clicked.
+    /// </summary>
+    private void FocusCurrentCell()
+    {
+        Grid.Focus();
+        if (Grid.CurrentCell is not { Item: { } item, Column: { } column }) return;
+        Grid.UpdateLayout();
+        if (Grid.ItemContainerGenerator.ContainerFromItem(item) is not DataGridRow row) return;
+        if (column.GetCellContent(row)?.Parent is DataGridCell cell) cell.Focus();
+    }
+
     private void Document_CanExecute(object sender, CanExecuteRoutedEventArgs e)
     {
         e.CanExecute = Doc is { ColumnCount: > 0 } && !_vm.IsLoading;
@@ -284,7 +297,7 @@ public partial class MainWindow : IFindHost
             if (view < 0) view = _rows.TitleInline && _rows.Count > 1 ? 1 : 0;
         }
         SelectCell(view, col);
-        Grid.Focus();
+        FocusCurrentCell();
     }
 
     // ----- Sort -----
@@ -408,12 +421,21 @@ public partial class MainWindow : IFindHost
         if (_headerMenuColumn is { } c) RenameTitle(c.ColumnIndex);
     }
 
-    /// <summary>Column header content: the title (or letter), plus a filter mark when the column is filtered.</summary>
-    private object HeaderContent(int column, string text)
+    /// <summary>Column header content: the title (or letter), plus a filter mark when the column is filtered.
+    /// A <paramref name="placeholder"/> (the letter standing in for a blank title) is dimmed.</summary>
+    private object HeaderContent(int column, string text, bool placeholder = false)
     {
-        if (!Filters.TryGetValue(column, out var filter)) return text;
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, ToolTip = $"Filter: {filter.Describe()}" };
-        panel.Children.Add(new TextBlock { Text = text });
+        bool filtered = Filters.TryGetValue(column, out var filter);
+        if (!filtered && !placeholder) return text;
+        var label = new TextBlock { Text = text };
+        if (placeholder)
+        {
+            label.FontWeight = FontWeights.Normal;
+            label.SetResourceReference(TextBlock.ForegroundProperty, ThemeKeys.MutedText);
+        }
+        if (!filtered) return label;
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, ToolTip = $"Filter: {filter!.Describe()}" };
+        panel.Children.Add(label);
         panel.Children.Add(new TextBlock
         {
             Text = "",   // Segoe MDL2 "Filter"

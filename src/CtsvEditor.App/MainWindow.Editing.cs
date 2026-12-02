@@ -17,10 +17,15 @@ public partial class MainWindow
     private void History_Changed(object? sender, HistoryChangedEventArgs e)
     {
         var kind = e.Command.Kind;
-        if (kind.HasFlag(EditKind.RowOrder) && _rows is not null)
+        if (kind.HasFlag(EditKind.Columns) && e.Command is IChangesColumns change)
+        {
+            OnColumnsChanged(change);   // rebuilds the whole grid, rows included
+        }
+        else if (kind.HasFlag(EditKind.RowOrder) && _rows is not null)
         {
             _rows.Rebuild();
             _vm.VisibleRowCount = _rows.IsFiltered ? _rows.DataCount : null;
+            UpdateRowHeaderWidth();
             CollectionViewSource.GetDefaultView(_rows).Refresh();
             SelectRows(e.Command.AffectedRows);
         }
@@ -61,7 +66,7 @@ public partial class MainWindow
 
     private void Grid_BeginningEdit(object? sender, DataGridBeginningEditEventArgs e)
     {
-        if (_dragging) e.Cancel = true;
+        if (_dragging || _columnDragging) e.Cancel = true;
     }
 
     private void Grid_CellEditEnding(object? sender, DataGridCellEditEndingEventArgs e)
@@ -219,7 +224,8 @@ public partial class MainWindow
 
     /// <summary>
     /// Pastes tab-separated plain text (e.g. from Excel) starting at the top-left selected cell.
-    /// A single value pasted onto several selected cells fills them all. Nothing outside the grid is created.
+    /// A single value pasted onto several selected cells fills them all. If the pasted block reaches past the
+    /// last row or column, rows and columns are added to fit it, all in one undoable step.
     /// </summary>
     private void Paste_Executed(object sender, ExecutedRoutedEventArgs e)
     {
@@ -238,45 +244,61 @@ public partial class MainWindow
         var parsed = DelimitedParser.Parse(text, '\t', honorQuotes: true).Rows;
         if (parsed.Count == 0) parsed = [new ParsedRow([""], 1)];
         var changes = new List<(CsvRow, int, string)>();
-        int skipped = 0;
 
         if (parsed.Count == 1 && parsed[0].Cells.Length == 1)
         {
             string value = parsed[0].Cells[0];
             foreach (var (row, _, cols) in selected)
                 foreach (int c in cols) changes.Add((row, c, value));
-        }
-        else
-        {
-            int top = selected[0].ViewIndex;
-            int left = selected.Min(r => r.Columns.Min);
-            for (int r = 0; r < parsed.Count; r++)
-            {
-                var cells = parsed[r].Cells;
-                int viewIndex = top + r;
-                if (viewIndex >= _rows.Count) { skipped += cells.Length; continue; }
-                var row = (CsvRow)_rows[viewIndex]!;
-                for (int c = 0; c < cells.Length; c++)
-                {
-                    if (left + c >= doc.ColumnCount) { skipped++; continue; }
-                    changes.Add((row, left + c, cells[c]));
-                }
-            }
+            Execute(EditCellsCommand.Create(doc, "Paste", changes));
+            return;
         }
 
-        Execute(EditCellsCommand.Create(doc, "Paste", changes));
-        if (skipped > 0)
-            _vm.StatusMessage = $"{skipped:N0} pasted cell(s) didn't fit in the grid and were left out.";
+        // Grow the document so the whole block fits: columns on the right, rows at the bottom.
+        int top = selected[0].ViewIndex;
+        int left = selected.Min(r => r.Columns.Min);
+        int width = parsed.Max(r => r.Cells.Length);
+        int extraColumns = Math.Max(0, left + width - doc.ColumnCount);
+        int extraRows = Math.Max(0, top + parsed.Count - _rows.Count);
+        int columnCount = doc.ColumnCount + extraColumns;
+
+        var parts = new List<IEditCommand>();
+        if (extraColumns > 0) parts.Add(new AppendColumnsCommand(doc, extraColumns));
+        AppendRowsCommand? addRows = extraRows > 0 ? new AppendRowsCommand(extraRows, columnCount) : null;
+        if (addRows is not null) parts.Add(addRows);
+
+        for (int r = 0; r < parsed.Count; r++)
+        {
+            int viewIndex = top + r;
+            var row = viewIndex < _rows.Count ? (CsvRow)_rows[viewIndex]! : addRows!.NewRows[viewIndex - _rows.Count];
+            var cells = parsed[r].Cells;
+            for (int c = 0; c < cells.Length; c++) changes.Add((row, left + c, cells[c]));
+        }
+        if (EditCellsCommand.Create(doc, "Paste", changes, columnCount) is { } edits) parts.Add(edits);
+        if (parts.Count == 0) return;
+
+        // With filters on, the new rows are shown even though they haven't been checked against the filters.
+        if (addRows is not null && VisibleRows is { } visible)
+            foreach (var row in addRows.NewRows) visible.Add(row);
+
+        Execute(parts.Count == 1 ? parts[0] : new CompositeCommand("Paste", parts));
+        if (extraRows > 0 || extraColumns > 0)
+        {
+            string Plural(int n, string what) => n == 1 ? $"1 {what}" : $"{n:N0} {what}s";
+            var added = new[] { extraRows > 0 ? Plural(extraRows, "row") : null, extraColumns > 0 ? Plural(extraColumns, "column") : null };
+            _vm.StatusMessage = $"Added {string.Join(" and ", added.OfType<string>())} to fit the paste.";
+        }
     }
 
     // ----- Clear and delete (R7) -----
 
-    /// <summary>Delete key: deletes whole selected rows, or clears the contents of selected cells.</summary>
+    /// <summary>Delete key: deletes whole selected rows or columns, or clears the contents of selected cells.</summary>
     private void DeleteKey_Executed(object sender, ExecutedRoutedEventArgs e)
     {
         e.Handled = true;
         var rows = SelectedCellsByRow();
         if (IsWholeRowSelection(rows)) DeleteRows(rows);
+        else if (IsWholeColumnSelection()) DeleteColumns(SelectedColumns());
         else ClearSelectedCells("Clear Contents");
     }
 

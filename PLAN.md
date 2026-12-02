@@ -174,6 +174,18 @@ CtsvEditor.sln
 > - **Icon, version, About**: a blue grid icon (exe, windows, About box). Version 1.0.0 comes from `<Version>` in the app's project file, with product, company and copyright, shown in the exe's file properties and in Help → About (version, copyright, MIT license, GitHub link, .NET runtime).
 > - **README.md** with light and dark screenshots (`docs/screenshots/`), install, features, conversion rules, shortcuts and building from source. **LICENSE**: MIT, © 2026 Thomptronics.
 > - Also fixed: column widths now allow for the (larger, semi-bold) column titles, so short-cell columns no longer clip their titles.
+
+### After 1.0 — New documents, columns, growing paste ✅ (done 2026-12-02)
+- **File → New** (Ctrl+N, and a toolbar button): a blank document, 16 columns × 32 data rows plus the title row.
+- **Delete and move columns**, as with rows (R7).
+- **Paste grows the document** to fit what's pasted.
+
+> **As built:**
+> - **New**: opens in its own tab as "Untitled 1.csv", "Untitled 2.csv"…, UTF-8 without a byte-order mark, Windows line breaks. The cursor starts in A1, ready to type. Blank column titles show their letter, dimmed, in the header (the file still has a blank title). Save asks where to save it (Save as type can make it TSV); closing it unchanged doesn't ask anything. Reopen with Encoding is off until it has been saved.
+> - **Columns**: click a column header to select the whole column (Shift+click for a range, Ctrl+click to add). Drag headers left or right to move columns; a blue line shows where they'll land, the grid scrolls sideways near its edges, and Esc cancels. Several selected columns move together, in order. Edit → Delete Column(s) / Move Column(s) Left / Right, the grid's right-click menu, and the header's right-click menu (which acts on the selected columns when the clicked one is among them) do the same. Delete on a whole-column selection deletes the columns. At least one column always remains. Column widths and filters move with their columns; a filter on a deleted column is removed. Every change is one undo step, and cells keep their original quoting, so undoing gives back the exact file.
+> - **Growing paste**: a pasted block that reaches past the last row or column adds empty rows at the bottom and empty columns on the right to fit, in the same undo step as the paste ("Added 2 rows and 19 columns to fit the paste."). The cursor stays where the paste started. With filters on, the new rows are shown. A single value pasted onto a selection still just fills the selection.
+> - **Speed**: the grid looks up a row's position next to the last one first, so selecting a whole column in a 300,000-row file takes about a second (it took minutes).
+> - Also fixed: after Go To, typing goes straight into the cell (focus used to stay on the grid, not the cell).
 ## Testing
 - **Parser tests**: RFC 4180 edge cases, embedded line breaks, BOMs, mixed line endings, empty fields, very long fields.
 - **Ragged-row tests** (R2): short and long rows are reported correctly, and padding brings all rows to the widest width without losing data.

@@ -1,4 +1,4 @@
-﻿<Window x:Class="CtsvEditor.App.MainWindow"
+<Window x:Class="CtsvEditor.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -36,10 +36,15 @@
             <MenuItem Header="_Clear Filter" Tag="ClearFilter" Click="HeaderClearFilter_Click" />
             <Separator />
             <MenuItem Header="_Rename Column Title…" Click="HeaderRename_Click" />
+            <Separator />
+            <MenuItem Header="_Delete Column(s)" Click="HeaderDeleteColumns_Click" />
+            <MenuItem Header="Move _Left" Tag="MoveLeft" Click="HeaderMoveLeft_Click" />
+            <MenuItem Header="Move Ri_ght" Tag="MoveRight" Click="HeaderMoveRight_Click" />
         </ContextMenu>
     </Window.Resources>
 
     <Window.CommandBindings>
+        <CommandBinding Command="ApplicationCommands.New" Executed="New_Executed" />
         <CommandBinding Command="ApplicationCommands.Open" Executed="Open_Executed" />
         <CommandBinding Command="ApplicationCommands.Save" Executed="Save_Executed" CanExecute="HasDocument_CanExecute" />
         <CommandBinding Command="ApplicationCommands.SaveAs" Executed="SaveAs_Executed" CanExecute="HasDocument_CanExecute" />
@@ -71,11 +76,12 @@
     <DockPanel>
         <Menu DockPanel.Dock="Top">
             <MenuItem x:Name="FileMenu" Header="_File" SubmenuOpened="FileMenu_SubmenuOpened">
+                <MenuItem Header="_New" Command="ApplicationCommands.New" />
                 <MenuItem Header="_Open…" Command="ApplicationCommands.Open" />
                 <MenuItem x:Name="RecentMenu" Header="Recent _Files">
                     <MenuItem Header="(none)" IsEnabled="False" />
                 </MenuItem>
-                <MenuItem x:Name="ReopenMenu" Header="_Reopen with Encoding" IsEnabled="{Binding HasDocument}" />
+                <MenuItem x:Name="ReopenMenu" Header="_Reopen with Encoding" />
                 <MenuItem Header="_Close" Command="local:AppCommands.CloseTab" />
                 <Separator />
                 <MenuItem Header="_Save" Command="ApplicationCommands.Save" />
@@ -96,6 +102,9 @@
                 <MenuItem Header="Clear Co_ntents" Command="local:AppCommands.ClearCells" CommandTarget="{Binding ElementName=Grid}" InputGestureText="Del" />
                 <Separator />
                 <MenuItem Header="_Delete Row(s)" Command="local:AppCommands.DeleteRows" CommandTarget="{Binding ElementName=Grid}" />
+                <MenuItem Header="Delete Co_lumn(s)" Command="local:AppCommands.DeleteColumns" CommandTarget="{Binding ElementName=Grid}" />
+                <MenuItem Header="Move Column(s) Le_ft" Command="local:AppCommands.MoveColumnsLeft" CommandTarget="{Binding ElementName=Grid}" />
+                <MenuItem Header="Move Column(s) Ri_ght" Command="local:AppCommands.MoveColumnsRight" CommandTarget="{Binding ElementName=Grid}" />
                 <MenuItem Header="_Rename Column Title…" Command="local:AppCommands.RenameTitle" CommandTarget="{Binding ElementName=Grid}" />
                 <Separator />
                 <MenuItem Header="Select _All" Command="ApplicationCommands.SelectAll" CommandTarget="{Binding ElementName=Grid}" />
@@ -131,6 +140,7 @@
 
         <ToolBarTray DockPanel.Dock="Top" IsLocked="True">
             <ToolBar>
+                <Button Content="New" Command="ApplicationCommands.New" ToolTip="New blank document, 16 columns by 32 rows (Ctrl+N)" />
                 <Button Content="Open…" Command="ApplicationCommands.Open" ToolTip="Open a .csv or .tsv file (Ctrl+O)" />
                 <Button Content="Save" Command="ApplicationCommands.Save" ToolTip="Save (Ctrl+S)" />
                 <Separator />
@@ -249,6 +259,9 @@
                     <CommandBinding Command="ApplicationCommands.Delete" Executed="DeleteKey_Executed" CanExecute="HasSelection_CanExecute" />
                     <CommandBinding Command="local:AppCommands.ClearCells" Executed="ClearCells_Executed" CanExecute="HasSelection_CanExecute" />
                     <CommandBinding Command="local:AppCommands.DeleteRows" Executed="DeleteRows_Executed" CanExecute="DeleteRows_CanExecute" />
+                    <CommandBinding Command="local:AppCommands.DeleteColumns" Executed="DeleteColumns_Executed" CanExecute="ColumnCommand_CanExecute" />
+                    <CommandBinding Command="local:AppCommands.MoveColumnsLeft" Executed="MoveColumnsLeft_Executed" CanExecute="ColumnCommand_CanExecute" />
+                    <CommandBinding Command="local:AppCommands.MoveColumnsRight" Executed="MoveColumnsRight_Executed" CanExecute="ColumnCommand_CanExecute" />
                     <CommandBinding Command="local:AppCommands.RenameTitle" Executed="RenameTitle_Executed" CanExecute="RenameTitle_CanExecute" />
                 </DataGrid.CommandBindings>
                 <DataGrid.ContextMenu>
@@ -259,6 +272,7 @@
                         <MenuItem Header="Clear Co_ntents" Command="local:AppCommands.ClearCells" InputGestureText="Del" />
                         <Separator />
                         <MenuItem Header="_Delete Row(s)" Command="local:AppCommands.DeleteRows" />
+                        <MenuItem Header="Delete Co_lumn(s)" Command="local:AppCommands.DeleteColumns" />
                         <MenuItem Header="_Rename Column Title…" Command="local:AppCommands.RenameTitle" />
                     </ContextMenu>
                 </DataGrid.ContextMenu>
@@ -266,7 +280,7 @@
                     <Style TargetType="DataGridColumnHeader">
                         <Setter Property="FontWeight" Value="SemiBold" />
                         <Setter Property="Padding" Value="6,3" />
-                        <Setter Property="ToolTip" Value="Double-click to rename; right-click to sort or filter" />
+                        <Setter Property="ToolTip" Value="Click to select the column; drag to move it; double-click to rename; right-click for more" />
                         <Setter Property="ContextMenu" Value="{StaticResource ColumnHeaderMenu}" />
                         <EventSetter Event="MouseDoubleClick" Handler="ColumnHeader_MouseDoubleClick" />
                         <EventSetter Event="ContextMenuOpening" Handler="ColumnHeader_ContextMenuOpening" />
@@ -307,9 +321,10 @@
             <!-- Drop indicator for dragging rows (R7) -->
             <Canvas x:Name="DragOverlay" IsHitTestVisible="False">
                 <Rectangle x:Name="DropIndicator" Height="3" Fill="{DynamicResource Ctsv.Accent}" Visibility="Collapsed" />
+                <Rectangle x:Name="ColumnDropIndicator" Width="3" Fill="{DynamicResource Ctsv.Accent}" Visibility="Collapsed" />
             </Canvas>
 
-            <TextBlock Text="Open a .csv or .tsv file (Ctrl+O), or drop one here."
+            <TextBlock Text="Open a .csv or .tsv file (Ctrl+O), drop one here, or start a new one (Ctrl+N)."
                        HorizontalAlignment="Center" VerticalAlignment="Center"
                        Foreground="{DynamicResource Ctsv.MutedText}" FontSize="16" IsHitTestVisible="False"
                        Visibility="{Binding ShowPlaceholder, Converter={StaticResource BoolToVis}}" />

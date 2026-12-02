@@ -42,7 +42,7 @@ public partial class MainWindow
             Title = "Export to HTML",
             Filter = "Web page (*.html)|*.html",
             FileName = Path.GetFileNameWithoutExtension(doc.FilePath) + ".html",
-            InitialDirectory = Path.GetDirectoryName(doc.FilePath),
+            InitialDirectory = CurrentFolder(),
             DefaultExt = ".html",
             AddExtension = true,
             OverwritePrompt = true,

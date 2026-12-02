@@ -28,11 +28,14 @@ and that folder.
 
 - **Opens `.csv` and `.tsv` files**, each in its own tab. Open several at once, drag them onto the window, or pass
   them on the command line. The extension decides the delimiter: commas for `.csv`, tabs for `.tsv`.
+- **Start a new one** with **File → New**: a blank sheet of 16 columns × 32 rows that grows as you paste into it.
 - **Grid with row numbers and column titles.** The first row of the file is always the column titles.
 - **Freeze the top row and/or the first column** (View menu or toolbar). Frozen parts are shaded, larger and bold.
 - **Edit cells** (double-click, F2 or just type), cut, copy and paste (plain text only), and clear cells.
-- **Rows:** select by clicking row numbers, delete them, or drag them to a new place.
-- **Undo and redo** for every change, including paste, sort, Replace All and row moves.
+- **Rows and columns:** select them by clicking row numbers or column headers, delete them, or drag them to a new
+  place. Edit → Move Column(s) Left / Right moves columns from the keyboard.
+- **Paste anything:** if what you paste reaches past the last row or column, rows and columns are added to fit.
+- **Undo and redo** for every change, including paste, sort, Replace All and moving or deleting rows and columns.
 - **Find and Replace** with match case, whole cell, regular expressions and "this column only"; **Go To** a row.
 - **Sort** by up to three columns (text, number or date), and **filter** rows by a condition on any column.
 - **Ragged files are repaired:** if rows have different numbers of cells, you're told which, and short rows are
@@ -62,6 +65,7 @@ The original file isn't changed; the new file opens in its place.
 
 | Action | Keys |
 |---|---|
+| New | Ctrl+N |
 | Open | Ctrl+O |
 | Save / Save As | Ctrl+S / Ctrl+Shift+S |
 | Close tab | Ctrl+W or Ctrl+F4 |
@@ -69,7 +73,7 @@ The original file isn't changed; the new file opens in its place.
 | Undo / Redo | Ctrl+Z / Ctrl+Y |
 | Cut / Copy / Paste | Ctrl+X / Ctrl+C / Ctrl+V |
 | Edit the current cell | F2 (or start typing) |
-| Clear cells | Delete |
+| Clear cells (or delete whole selected rows or columns) | Delete |
 | Delete selected rows | Ctrl+− |
 | Select all | Ctrl+A |
 | Find / Replace | Ctrl+F / Ctrl+H |

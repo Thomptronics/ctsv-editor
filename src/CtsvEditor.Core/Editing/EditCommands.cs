@@ -7,6 +7,8 @@ public enum EditKind
     Cells = 1,
     Titles = 2,
     RowOrder = 4,
+    /// <summary>Columns were added, deleted or moved; the command implements <see cref="IChangesColumns"/>.</summary>
+    Columns = 8,
 }
 
 /// <summary>An undoable change to a document.</summary>
@@ -45,13 +47,15 @@ public sealed class EditCellsCommand : IEditCommand
     public IReadOnlyList<CellEdit> Edits => _edits;
 
     /// <summary>Builds a command from (row, column, new value) triples, skipping cells that wouldn't change.
-    /// Returns null if nothing would change.</summary>
-    public static EditCellsCommand? Create(CsvDocument doc, string name, IEnumerable<(CsvRow Row, int Column, string Value)> changes)
+    /// Returns null if nothing would change. <paramref name="columnCount"/> allows columns that don't exist yet
+    /// but will when the command runs (a paste that first adds columns, see <see cref="CompositeCommand"/>).</summary>
+    public static EditCellsCommand? Create(CsvDocument doc, string name, IEnumerable<(CsvRow Row, int Column, string Value)> changes,
+        int columnCount = 0)
     {
         var edits = new List<CellEdit>();
         foreach (var (row, col, value) in changes)
         {
-            if ((uint)col >= (uint)row.Count) continue;
+            if ((uint)col >= (uint)Math.Max(row.Count, columnCount)) continue;
             var old = row[col];
             if (old != value) edits.Add(new CellEdit(row, col, old, value));
         }
