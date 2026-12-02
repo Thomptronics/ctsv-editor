@@ -60,6 +60,10 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private bool _freezeTopRow = true;
 
+    /// <summary>Whether the toolbar under the menu is shown (View → Show Toolbar, or the chevron by the menu).</summary>
+    [ObservableProperty]
+    private bool _showToolbar = true;
+
     /// <summary>R4: keep the first column in place while scrolling sideways.</summary>
     [ObservableProperty]
     private bool _freezeFirstColumn;

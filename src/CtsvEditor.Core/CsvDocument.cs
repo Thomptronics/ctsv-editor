@@ -10,19 +10,57 @@ namespace CtsvEditor.Core;
 /// </summary>
 public sealed class CsvRow : INotifyPropertyChanged
 {
-    private readonly string[] _cells;
-    private readonly bool[]? _quoted;
-    private readonly bool _allQuoted;
+    private string[] _cells;
+    private bool[]? _quoted;
+    private bool _allQuoted;
 
     /// <param name="quoted">Which fields were quoted in the file (CSV only); may be shorter than
     /// <paramref name="cells"/> if the row was padded. Used to save untouched rows exactly as they were.</param>
     public CsvRow(string[] cells, bool[]? quoted = null)
     {
         _cells = cells;
+        SetQuoted(quoted);
+    }
+
+    private void SetQuoted(bool[]? quoted)
+    {
+        _allQuoted = false;
+        _quoted = null;
         if (quoted is { Length: > 0 } && Array.TrueForAll(quoted, q => q))
             _allQuoted = true;   // padded cells in an all-quoted row are quoted too
         else if (quoted is not null && Array.IndexOf(quoted, true) >= 0)
             _quoted = quoted;
+    }
+
+    /// <summary>
+    /// Rearranges the row's columns: new column j takes old column <paramref name="sourceOf"/>[j], or, where that
+    /// is -1, the next value from <paramref name="fill"/> (empty if there are no more), quoted as <paramref name="fillQuoted"/>
+    /// says. Each value keeps its quoting, so untouched cells still save as they were. New empty cells in an all-quoted
+    /// row are quoted too.
+    /// </summary>
+    internal void Rearrange(int[] sourceOf, IReadOnlyList<string>? fill = null, IReadOnlyList<bool>? fillQuoted = null)
+    {
+        var cells = new string[sourceOf.Length];
+        var quoted = new bool[sourceOf.Length];
+        int next = 0;
+        for (int j = 0; j < sourceOf.Length; j++)
+        {
+            int src = sourceOf[j];
+            if (src >= 0)
+            {
+                cells[j] = this[src];
+                quoted[j] = IsQuoted(src);
+            }
+            else
+            {
+                cells[j] = fill is not null && next < fill.Count ? fill[next] : string.Empty;
+                quoted[j] = fillQuoted is not null && next < fillQuoted.Count ? fillQuoted[next] : _allQuoted;
+                next++;
+            }
+        }
+        _cells = cells;
+        SetQuoted(quoted);
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Item[]"));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -67,7 +105,12 @@ public sealed class CsvDocument
     /// <summary>All rows after the first, in display order.</summary>
     public required List<CsvRow> Rows { get; init; }
 
-    public required int ColumnCount { get; init; }
+    /// <summary>Number of columns. Every row, including the title row, has exactly this many cells.</summary>
+    public int ColumnCount { get; internal set; }
+
+    /// <summary>True for a document made with File → New that hasn't been saved yet: it has no file on disk,
+    /// and <see cref="FilePath"/> is just its name ("Untitled 1.csv"). Save asks where to save it.</summary>
+    public bool IsNew { get; set; }
 
     /// <summary>Set if some rows had a different column count and were repaired (R2).</summary>
     public RaggedRowReport? RaggedRows { get; init; }
@@ -91,6 +134,30 @@ public sealed class CsvDocument
     {
         HasUnsavedRepair = false;
         History.MarkSaved();
+    }
+
+    /// <summary>
+    /// A new, empty document (File → New): a blank title row and <paramref name="rows"/> blank data rows,
+    /// <paramref name="columns"/> wide. UTF-8 without a byte-order mark and Windows line breaks.
+    /// </summary>
+    public static CsvDocument CreateBlank(string name, FileFormat format, int columns, int rows)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(columns, 1);
+        ArgumentOutOfRangeException.ThrowIfNegative(rows);
+        static string[] Blank(int n) => Enumerable.Repeat(string.Empty, n).ToArray();
+        return new CsvDocument
+        {
+            FilePath = name,
+            IsNew = true,
+            Format = format,
+            Encoding = new TextEncoding(EncodingChoices.Utf8, HasBom: false, BomLength: 0),
+            LineEnding = LineEnding.CrLf,
+            LineBreak = "\r\n",
+            EndsWithLineBreak = true,
+            TitleRow = new CsvRow(Blank(columns)),
+            Rows = Enumerable.Range(0, rows).Select(_ => new CsvRow(Blank(columns))).ToList(),
+            ColumnCount = columns,
+        };
     }
 
     public static CsvDocument FromParse(string path, FileFormat format, TextEncoding encoding, ParseResult parse)

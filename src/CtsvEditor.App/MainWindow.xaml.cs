@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -32,7 +32,7 @@ public partial class MainWindow : Window
             var item = new MenuItem { Header = EncodingChoices.NameOf(encoding) };
             item.Click += async (_, _) =>
             {
-                if (_vm.SelectedTab is { } tab && ConfirmSaveChanges())
+                if (_vm.SelectedTab is { Document.IsNew: false } tab && ConfirmSaveChanges())
                     await OpenFileAsync(tab.Document.FilePath, encoding, into: tab);
             };
             ReopenMenu.Items.Add(item);
@@ -131,6 +131,34 @@ public partial class MainWindow : Window
         }
     }
 
+    // ----- New document -----
+
+    /// <summary>Size of a document made with File → New.</summary>
+    private const int NewDocumentColumns = 16, NewDocumentRows = 32;
+
+    private int _untitledCount;
+
+    /// <summary>File → New: a blank CSV document in a new tab. Save asks where to put it (and can save it as TSV).</summary>
+    private void New_Executed(object sender, ExecutedRoutedEventArgs e)
+    {
+        if (_vm.IsLoading) return;
+        CommitEdits();
+        var doc = CsvDocument.CreateBlank($"Untitled {++_untitledCount}.csv", FileFormat.Csv, NewDocumentColumns, NewDocumentRows);
+        var tab = new DocumentTab(doc);
+        _vm.Tabs.Add(tab);
+        _vm.SelectedTab = tab;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
+        {
+            if (_vm.SelectedTab != tab || _rows is null || _rows.Count == 0) return;
+            SelectCell(_rows.TitleInline ? 1 : 0, 0);
+            FocusCurrentCell();   // so typing goes straight into cell A1
+        });
+        _vm.StatusMessage = $"New document: {NewDocumentColumns} columns × {NewDocumentRows} rows. It grows to fit anything you paste.";
+    }
+
+    /// <summary>Folder to start file dialogs in: the shown file's, or the dialog's default for a new document.</summary>
+    private string? CurrentFolder() => Doc is { IsNew: false } doc ? Path.GetDirectoryName(doc.FilePath) : null;
+
     private async Task OpenFilesAsync(IEnumerable<string> paths)
     {
         foreach (var path in paths) await OpenFileAsync(path);
@@ -145,7 +173,7 @@ public partial class MainWindow : Window
             CheckFileExists = true,
             Multiselect = true,
         };
-        if (Doc is { } doc) dialog.InitialDirectory = Path.GetDirectoryName(doc.FilePath);
+        if (CurrentFolder() is { } folder) dialog.InitialDirectory = folder;
         if (dialog.ShowDialog(this) == true) await OpenFilesAsync(dialog.FileNames);
     }
 
@@ -171,6 +199,9 @@ public partial class MainWindow : Window
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
 
     private void About_Click(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
+
+    /// <summary>The chevron at the right of the menu bar: hides or shows the toolbar.</summary>
+    private void ToggleToolbar_Click(object sender, RoutedEventArgs e) => _vm.ShowToolbar = !_vm.ShowToolbar;
 
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
@@ -202,7 +233,7 @@ public partial class MainWindow : Window
             MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
         return answer switch
         {
-            MessageBoxResult.Yes => SaveTo(doc.FilePath, doc.Format),
+            MessageBoxResult.Yes => Save(doc),
             MessageBoxResult.No => true,
             _ => false,
         };
@@ -212,12 +243,18 @@ public partial class MainWindow : Window
 
     private void Save_Executed(object sender, ExecutedRoutedEventArgs e)
     {
-        if (Doc is { } doc) SaveTo(doc.FilePath, doc.Format);
+        if (Doc is { } doc) Save(doc);
     }
 
-    private void SaveAs_Executed(object sender, ExecutedRoutedEventArgs e)
+    /// <summary>Saves the shown document: in place, or, for a new document that has no file yet, through Save As.</summary>
+    private bool Save(CsvDocument doc) => doc.IsNew ? SaveAs() : SaveTo(doc.FilePath, doc.Format);
+
+    private void SaveAs_Executed(object sender, ExecutedRoutedEventArgs e) => SaveAs();
+
+    /// <summary>Asks for a file name and type, then saves. Returns true if the file was saved.</summary>
+    private bool SaveAs()
     {
-        if (Doc is not { } doc) return;
+        if (Doc is not { } doc) return false;
 
         var dialog = new SaveFileDialog
         {
@@ -225,11 +262,11 @@ public partial class MainWindow : Window
             Filter = "CSV file (*.csv)|*.csv|TSV file (*.tsv)|*.tsv",
             FilterIndex = doc.Format == FileFormat.Csv ? 1 : 2,
             FileName = Path.GetFileNameWithoutExtension(doc.FilePath),
-            InitialDirectory = Path.GetDirectoryName(doc.FilePath),
             AddExtension = true,
             OverwritePrompt = true,
         };
-        if (dialog.ShowDialog(this) != true) return;
+        if (CurrentFolder() is { } folder) dialog.InitialDirectory = folder;
+        if (dialog.ShowDialog(this) != true) return false;
 
         // R8: the "Save as type" choice sets the format. The dialog updates the file name's extension to
         // match when the type changes, so a .csv/.tsv extension on the result is the user's final choice
@@ -243,27 +280,26 @@ public partial class MainWindow : Window
         if (doubled && File.Exists(path) && MessageBox.Show(this,
                 $"\"{Path.GetFileName(path)}\" already exists.\nDo you want to replace it?",
                 "Confirm Save As", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
-            return;
+            return false;
         if (!string.Equals(Path.GetExtension(path), ext, StringComparison.OrdinalIgnoreCase))
         {
             path = Path.ChangeExtension(path, ext);
             if (File.Exists(path) && MessageBox.Show(this, $"\"{Path.GetFileName(path)}\" already exists.\nDo you want to replace it?",
                     "Confirm Save As", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
-                return;
+                return false;
         }
 
         if (FindTab(path) is { } other && other != _vm.SelectedTab)
         {
             MessageBox.Show(this, $"\"{Path.GetFileName(path)}\" is open in another tab. Close that tab first, or choose another name.",
                 "Save As", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
+            return false;
         }
 
-        if (SaveTo(path, format))
-        {
-            _settings.AddRecent(Path.GetFullPath(path));
-            _settings.Save();
-        }
+        if (!SaveTo(path, format)) return false;
+        _settings.AddRecent(Path.GetFullPath(path));
+        _settings.Save();
+        return true;
     }
 
     /// <summary>Saves the shown document to a path and format. Returns true on success.</summary>
@@ -333,6 +369,7 @@ public partial class MainWindow : Window
         }
 
         doc.FilePath = Path.GetFullPath(path);
+        doc.IsNew = false;
         doc.Encoding = encoding;
         doc.MarkSaved();
         tab.TrackFile();   // our own write isn't a change "outside the app"
@@ -439,8 +476,14 @@ public partial class MainWindow : Window
     {
         if (Doc is not { } doc) return;
         foreach (var column in Grid.Columns.OfType<CsvTextColumn>())
-            column.Header = HeaderContent(column.ColumnIndex,
-                _vm.FreezeTopRow ? doc.TitleRow[column.ColumnIndex] : ColumnNames.Letter(column.ColumnIndex));
+        {
+            int c = column.ColumnIndex;
+            string letter = ColumnNames.Letter(c);
+            // A blank title shows its column letter, dimmed, so the header isn't empty (e.g. in a new document).
+            column.Header = !_vm.FreezeTopRow ? HeaderContent(c, letter)
+                : string.IsNullOrEmpty(doc.TitleRow[c]) ? HeaderContent(c, letter, placeholder: true)
+                : HeaderContent(c, doc.TitleRow[c]);
+        }
     }
 
     /// <summary>Freezes (or unfreezes) the first column, showing its text a bit larger while frozen.</summary>
@@ -497,6 +540,7 @@ public partial class MainWindow : Window
         {
             var title = doc.TitleRow[c];
             int nl = title.IndexOfAny(['\r', '\n']);
+            if (l == 0 && title.Length == 0) return Math.Round(80 * Grid.FontSize / AppSettings.DefaultFontSize);   // a blank column
             double titleWidth = (nl >= 0 ? nl : title.Length) * titleCharWidth + titlePadding;
             return Math.Clamp(Math.Max(l * charWidth + padding, titleWidth), min, max);
         }).ToArray();

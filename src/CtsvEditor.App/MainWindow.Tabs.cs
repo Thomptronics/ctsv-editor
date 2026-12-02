@@ -21,6 +21,7 @@ public partial class MainWindow
             _vm.FreezeTopRow = _settings.FreezeTopRow;
             _vm.FreezeFirstColumn = _settings.FreezeFirstColumn;
         }
+        _vm.ShowToolbar = _settings.ShowToolbar;
         ApplyGridFont();
         ThemeManager.Changed += (_, _) => ApplyGridStyles();
 
@@ -166,7 +167,7 @@ public partial class MainWindow
     /// </summary>
     private async void CheckExternalChange()
     {
-        if (_checkingFile || !IsActive || _vm.IsLoading || _vm.SelectedTab is not { } tab) return;
+        if (_checkingFile || !IsActive || _vm.IsLoading || _vm.SelectedTab is not { Document.IsNew: false } tab) return;
         var now = FileStamp.Of(tab.Document.FilePath);
         if (now == tab.Stamp) return;
 
@@ -203,6 +204,7 @@ public partial class MainWindow
     private void FileMenu_SubmenuOpened(object sender, RoutedEventArgs e)
     {
         if (!ReferenceEquals(e.OriginalSource, FileMenu)) return;
+        ReopenMenu.IsEnabled = Doc is { IsNew: false } && !_vm.IsLoading;   // a new document has no file to reread
         RecentMenu.Items.Clear();
         int n = 0;
         foreach (var path in _settings.RecentFiles)
@@ -321,6 +323,7 @@ public partial class MainWindow
     {
         _settings.FreezeTopRow = _vm.FreezeTopRow;
         _settings.FreezeFirstColumn = _vm.FreezeFirstColumn;
+        _settings.ShowToolbar = _vm.ShowToolbar;
         _settings.Save();
     }
 }

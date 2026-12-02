@@ -30,6 +30,7 @@ public partial class MainWindow
     {
         _pressedRow = null;
         _selectOnlyPressedRowOnUp = false;
+        ColumnHeaderMouseDown(e);
         if (_rows is null || FindAncestor<DataGridRowHeader>(e.OriginalSource) is null) return;
         if (FindAncestor<DataGridRow>(e.OriginalSource) is not { Item: CsvRow row } || _rows.IsTitle(row)) return;
 
@@ -59,6 +60,11 @@ public partial class MainWindow
             e.Handled = true;
             return;
         }
+        if (ColumnHeaderMouseMove(e))
+        {
+            e.Handled = true;
+            return;
+        }
 
         if (_pressedRow is null || e.LeftButton != MouseButtonState.Pressed) return;
         var delta = e.GetPosition(Grid) - _pressPoint;
@@ -80,6 +86,11 @@ public partial class MainWindow
             DropRows(rows, target);
             return;
         }
+        if (ColumnHeaderMouseUp())
+        {
+            e.Handled = true;
+            return;
+        }
 
         if (_selectOnlyPressedRowOnUp && _pressedRow is { } row) SelectRows([row]);
         _pressedRow = null;
@@ -93,11 +104,17 @@ public partial class MainWindow
             EndDrag();
             e.Handled = true;
         }
+        else if (_columnDragging && e.Key == Key.Escape)
+        {
+            EndColumnDrag();
+            e.Handled = true;
+        }
     }
 
     private void Grid_LostMouseCapture(object sender, MouseEventArgs e)
     {
         if (_dragging && !ReferenceEquals(Mouse.Captured, Grid)) EndDrag();
+        if (_columnDragging && !ReferenceEquals(Mouse.Captured, Grid)) EndColumnDrag();
     }
 
     private void StartDrag()
@@ -144,6 +161,11 @@ public partial class MainWindow
 
     private void AutoScrollTimer_Tick(object? sender, EventArgs e)
     {
+        if (_columnDragging && FindDescendant<ScrollViewer>(Grid) is { } sideways)
+        {
+            AutoScrollColumns(sideways);
+            return;
+        }
         if (!_dragging || FindDescendant<ScrollViewer>(Grid) is not { } scroller) return;
         var p = Mouse.GetPosition(Grid);
         double top = HeaderHeight();

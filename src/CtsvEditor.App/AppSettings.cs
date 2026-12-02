@@ -29,6 +29,9 @@ public sealed class AppSettings
 
     public bool FreezeFirstColumn { get; set; }
 
+    /// <summary>Whether the toolbar is shown; always remembered.</summary>
+    public bool ShowToolbar { get; set; } = true;
+
     private static readonly JsonSerializerOptions s_json = new() { WriteIndented = true };
 
     public static string FilePath { get; } =
