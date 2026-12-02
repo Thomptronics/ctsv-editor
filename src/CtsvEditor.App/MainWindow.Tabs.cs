@@ -22,7 +22,6 @@ public partial class MainWindow
             _vm.FreezeFirstColumn = _settings.FreezeFirstColumn;
         }
         ApplyGridFont();
-        ApplyGridStyles();
         ThemeManager.Changed += (_, _) => ApplyGridStyles();
 
         _fileCheckTimer.Tick += (_, _) =>
@@ -282,9 +281,14 @@ public partial class MainWindow
     {
         Grid.FontFamily = new FontFamily(_settings.GridFontFamily);
         Grid.FontSize = _settings.GridFontSize;
-        Grid.MinRowHeight = Math.Round(_settings.GridFontSize * 1.5 + 4);   // 22 at the default size
         UpdateRowHeaderWidth();
+        ApplyGridStyles();   // the frozen title row and column use a size based on this one
     }
+
+    /// <summary>Text size for frozen parts (the title row when it's the header, and a frozen first column): a bit larger.</summary>
+    private double FrozenFontSize => Math.Round(Grid.FontSize * 1.15 * 2) / 2;
+
+    private Style? _frozenCellStyle;
 
     private Style? _xamlColumnHeaderStyle;
 
@@ -296,12 +300,21 @@ public partial class MainWindow
     {
         _xamlColumnHeaderStyle ??= Grid.ColumnHeaderStyle;
         var noMinHeight = new Setter(MinHeightProperty, 0.0);
-        Grid.ColumnHeaderStyle = ThemeManager.Derive(typeof(DataGridColumnHeader), "DefaultDataGridColumnHeaderStyle",
-            _xamlColumnHeaderStyle, noMinHeight);
-        Grid.CellStyle = ThemeManager.Derive(typeof(DataGridCell), "DefaultDataGridCellStyle", null, noMinHeight,
-            new Setter(VerticalContentAlignmentProperty, VerticalAlignment.Center));
+        // With Freeze Top Row on, the headers are the frozen column titles: a bit larger, on a tinted background.
+        var frozenShade = new Setter(BackgroundProperty, new DynamicResourceExtension(ThemeKeys.FrozenBackground));
+        Grid.ColumnHeaderStyle = _vm.FreezeTopRow
+            ? ThemeManager.Derive(typeof(DataGridColumnHeader), "DefaultDataGridColumnHeaderStyle",
+                _xamlColumnHeaderStyle, noMinHeight, new Setter(FontSizeProperty, FrozenFontSize), frozenShade)
+            : ThemeManager.Derive(typeof(DataGridColumnHeader), "DefaultDataGridColumnHeaderStyle",
+                _xamlColumnHeaderStyle, noMinHeight);
+        var center = new Setter(VerticalContentAlignmentProperty, VerticalAlignment.Center);
+        Grid.CellStyle = ThemeManager.Derive(typeof(DataGridCell), "DefaultDataGridCellStyle", null, noMinHeight, center);
+        _frozenCellStyle = ThemeManager.Derive(typeof(DataGridCell), "DefaultDataGridCellStyle", null, noMinHeight, center,
+            new Setter(FontSizeProperty, FrozenFontSize), new Setter(FontWeightProperty, FontWeights.SemiBold),   // like the frozen titles
+            new Setter(TemplateProperty, FindResource("FrozenCellTemplate")));
         // The row header keeps its own template from MainWindow.xaml (the theme's doesn't show row numbers).
         Grid.RowStyle = ThemeManager.Derive(typeof(DataGridRow), "DefaultDataGridRowStyle", null, noMinHeight);
+        ApplyFrozenColumns();
     }
 
     private void SaveWindowSettings()

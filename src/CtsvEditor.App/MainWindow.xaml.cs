@@ -380,6 +380,7 @@ public partial class MainWindow : Window
                 break;
             case nameof(MainViewModel.FreezeTopRow):
                 CommitEdits();
+                ApplyGridStyles();   // header text size depends on whether the title row is frozen
                 RebuildGrid();
                 break;
             case nameof(MainViewModel.FreezeFirstColumn):
@@ -440,8 +441,16 @@ public partial class MainWindow : Window
                 _vm.FreezeTopRow ? doc.TitleRow[column.ColumnIndex] : ColumnNames.Letter(column.ColumnIndex));
     }
 
-    private void ApplyFrozenColumns() =>
-        Grid.FrozenColumnCount = _vm.FreezeFirstColumn && Grid.Columns.Count > 0 ? 1 : 0;
+    /// <summary>Freezes (or unfreezes) the first column, showing its text a bit larger while frozen.</summary>
+    private void ApplyFrozenColumns()
+    {
+        bool frozen = _vm.FreezeFirstColumn && Grid.Columns.Count > 0;
+        Grid.FrozenColumnCount = frozen ? 1 : 0;
+        foreach (var column in Grid.Columns.OfType<CsvTextColumn>())
+            column.CellStyle = frozen && column.ColumnIndex == 0 ? _frozenCellStyle : null;
+        // Rows tall enough for the larger text when the first column is frozen (22 at the default size).
+        Grid.MinRowHeight = Math.Round((frozen ? FrozenFontSize : Grid.FontSize) * 1.5 + 4);
+    }
 
     private void Grid_LoadingRow(object? sender, DataGridRowEventArgs e)
     {

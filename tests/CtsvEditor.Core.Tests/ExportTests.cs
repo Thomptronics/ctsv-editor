@@ -78,6 +78,16 @@ public class ExportTests
         Assert.Equal("Café – 東京", rows[1][1].GetString());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Frozen_first_column_is_passed_to_the_viewer(bool freeze)
+    {
+        var doc = Doc("A,B\n1,2\n");
+        var data = Data(HtmlExporter.Build(doc, All(doc), When, freezeFirstColumn: freeze));
+        Assert.Equal(freeze, data.GetProperty("freezeFirstColumn").GetBoolean());
+    }
+
     [Fact]
     public void Empty_titles_use_column_letters()
     {

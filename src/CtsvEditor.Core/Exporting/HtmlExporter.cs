@@ -12,6 +12,7 @@ public readonly record struct ExportRow(int Number, CsvRow Row);
 /// <summary>
 /// Writes a stand-alone HTML file that works as a read-only viewer in any browser: the data is embedded
 /// as JSON, and a small script shows it with a frozen header row, row numbers, search and click-to-sort.
+/// The first column can be frozen too, as in the editor. Frozen parts use slightly larger text on a tinted background.
 /// Nothing is loaded from elsewhere, and cell text is only ever shown as text, never run as HTML or script.
 /// </summary>
 public static class HtmlExporter
@@ -20,28 +21,29 @@ public static class HtmlExporter
     // while keeping accented and other non-ASCII letters readable.
     private static readonly JavaScriptEncoder s_encoder = JavaScriptEncoder.Create(UnicodeRanges.All);
 
-    public static string Build(CsvDocument doc, IEnumerable<ExportRow> rows, DateTime exportedAt)
+    public static string Build(CsvDocument doc, IEnumerable<ExportRow> rows, DateTime exportedAt, bool freezeFirstColumn = false)
     {
         var sb = new StringBuilder(Template.Length + 64 * Math.Max(1, doc.Rows.Count));
         int dataAt = Template.IndexOf(DataMarker, StringComparison.Ordinal);
         string head = Template[..dataAt]
             .Replace(TitleMarker, WebUtility.HtmlEncode(doc.FileName), StringComparison.Ordinal);
         sb.Append(head);
-        sb.Append(BuildJson(doc, rows, exportedAt));
+        sb.Append(BuildJson(doc, rows, exportedAt, freezeFirstColumn));
         sb.Append(Template, dataAt + DataMarker.Length, Template.Length - dataAt - DataMarker.Length);
         return sb.ToString();
     }
 
     /// <summary>Writes the HTML file (UTF-8), replacing it only once the new one is complete.</summary>
-    public static void Save(string path, CsvDocument doc, IEnumerable<ExportRow> rows, DateTime exportedAt)
+    public static void Save(string path, CsvDocument doc, IEnumerable<ExportRow> rows, DateTime exportedAt,
+        bool freezeFirstColumn = false)
     {
-        string html = Build(doc, rows, exportedAt);
+        string html = Build(doc, rows, exportedAt, freezeFirstColumn);
         string temp = path + ".tmp";
         File.WriteAllText(temp, html, new UTF8Encoding(false));
         File.Move(temp, path, overwrite: true);
     }
 
-    private static string BuildJson(CsvDocument doc, IEnumerable<ExportRow> rows, DateTime exportedAt)
+    private static string BuildJson(CsvDocument doc, IEnumerable<ExportRow> rows, DateTime exportedAt, bool freezeFirstColumn)
     {
         using var stream = new MemoryStream();
         using (var w = new Utf8JsonWriter(stream, new JsonWriterOptions { Encoder = s_encoder }))
@@ -50,6 +52,7 @@ public static class HtmlExporter
             w.WriteString("file", doc.FileName);
             w.WriteString("exported", exportedAt.ToString("yyyy-MM-dd HH:mm"));
             w.WriteNumber("totalRows", doc.Rows.Count);
+            w.WriteBoolean("freezeFirstColumn", freezeFirstColumn && doc.ColumnCount > 0);
             w.WriteStartArray("columns");
             for (int c = 0; c < doc.ColumnCount; c++)
                 w.WriteStringValue(string.IsNullOrWhiteSpace(doc.TitleRow[c]) ? ColumnNames.Letter(c) : doc.TitleRow[c]);
@@ -82,9 +85,9 @@ public static class HtmlExporter
 <meta name="generator" content="CTSV Editor">
 <title>{{TITLE}}</title>
 <style>
-  :root { color-scheme: light dark; --bg:#fff; --fg:#1b1b1b; --muted:#6e6e6e; --line:#d8d8d8; --head:#f3f3f3; --hover:#eef5fc; --accent:#0067c0; --mark:#fff3b0; }
+  :root { color-scheme: light dark; --bg:#fff; --fg:#1b1b1b; --muted:#6e6e6e; --line:#d8d8d8; --head:#f3f3f3; --hover:#eef5fc; --accent:#0067c0; --mark:#fff3b0; --frozen:#e5edf6; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#1f1f1f; --fg:#e8e8e8; --muted:#9e9e9e; --line:#3c3c3c; --head:#2a2a2a; --hover:#26323d; --accent:#4ca6ff; --mark:#5c4b00; }
+    :root { --bg:#1f1f1f; --fg:#e8e8e8; --muted:#9e9e9e; --line:#3c3c3c; --head:#2a2a2a; --hover:#26323d; --accent:#4ca6ff; --mark:#5c4b00; --frozen:#263445; }
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 14px "Segoe UI", system-ui, -apple-system, sans-serif; }
@@ -97,12 +100,16 @@ public static class HtmlExporter
   table { border-collapse: separate; border-spacing: 0; table-layout: fixed; }
   th, td { height: 24px; padding: 0 6px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; vertical-align: middle; }
-  thead th { position: sticky; top: 0; z-index: 2; background: var(--head); font-weight: 600; cursor: pointer; user-select: none; }
+  thead th { position: sticky; top: 0; z-index: 2; background: var(--frozen); font-weight: 600; font-size: 15px; cursor: pointer; user-select: none; }
   thead th:hover { color: var(--accent); }
   th.num, td.num { position: sticky; left: 0; z-index: 1; background: var(--head); color: var(--muted); text-align: right; font-weight: normal; }
   thead th.num { z-index: 3; cursor: default; }
+  /* A frozen first column (as frozen in the editor) stays beside the row numbers, with slightly larger text and a tint. */
+  .frozen { position: sticky; left: var(--numw, 0px); z-index: 1; background: var(--frozen); font-size: 15px; font-weight: 600; border-right: 2px solid var(--line); }
+  thead th.frozen { z-index: 3; }
   tbody tr:hover td { background: var(--hover); }
   tbody tr:hover td.num { background: var(--head); }
+  tbody tr:hover td.frozen { background: var(--hover); }
   tr.spacer td { border: 0; padding: 0; height: auto; background: none !important; }
   .arrow { color: var(--accent); }
   .empty { padding: 24px; color: var(--muted); }
@@ -123,7 +130,7 @@ public static class HtmlExporter
 (function () {
   "use strict";
   var data = JSON.parse(document.getElementById("data").textContent);
-  var cols = data.columns, rows = data.rows, ROW_H = 24, OVERSCAN = 20;
+  var cols = data.columns, rows = data.rows, ROW_H = 24, OVERSCAN = 20, frozen = !!data.freezeFirstColumn;
   var view = rows.map(function (_, i) { return i; });
   var sortCol = -1, sortDir = 1, query = "";
   var wrap = document.getElementById("wrap"), body = document.getElementById("body"), head = document.getElementById("head");
@@ -148,6 +155,7 @@ public static class HtmlExporter
   var numTh = document.createElement("th"); numTh.className = "num"; numTh.textContent = "#"; head.appendChild(numTh);
   cols.forEach(function (name, c) {
     var th = document.createElement("th");
+    if (frozen && c === 0) th.className = "frozen";
     th.title = "Sort by " + name;
     th.addEventListener("click", function () { sortBy(c); });
     head.appendChild(th);
@@ -221,6 +229,7 @@ public static class HtmlExporter
       var n = document.createElement("td"); n.className = "num"; n.textContent = r[0].toLocaleString(); tr.appendChild(n);
       for (var c = 1; c < r.length; c++) {
         var td = document.createElement("td"); td.textContent = shown(r[c]);
+        if (frozen && c === 1) td.className = "frozen";
         if (r[c].length > 40 || /[\r\n\t]/.test(r[c])) td.title = r[c];
         tr.appendChild(td);
       }
@@ -228,6 +237,16 @@ public static class HtmlExporter
     }
     frag.appendChild(spacer((view.length - last) * ROW_H));
     body.replaceChildren(frag);
+    placeFrozen();
+  }
+
+  // The frozen column sits just right of the row numbers. Their width can change as rows and fonts load,
+  // so it is measured again whenever rows are drawn.
+  var numW = -1;
+  function placeFrozen() {
+    if (!frozen) return;
+    var w = numTh.getBoundingClientRect().width;
+    if (w !== numW) { numW = w; document.documentElement.style.setProperty("--numw", w + "px"); }
   }
 
   var pending = false;

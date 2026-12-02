@@ -13,6 +13,20 @@
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <!-- Cells of a frozen first column: tinted. Own template because the Fluent theme's cell template
+             ignores Background; selection colours match the theme's. -->
+        <ControlTemplate x:Key="FrozenCellTemplate" TargetType="DataGridCell">
+            <Border x:Name="Bd" Background="{DynamicResource Ctsv.FrozenBackground}" SnapsToDevicePixels="True"
+                    BorderBrush="{DynamicResource Ctsv.GridLine}" BorderThickness="0,0,0,1" Margin="0,0,0,-1">
+                <ContentPresenter VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Margin="{TemplateBinding Padding}" />
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource DataGridRowSelectedBackgroundThemeBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource DataGridRowSelectedForegroundThemeBrush}" />
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
         <ContextMenu x:Key="ColumnHeaderMenu" x:Shared="False">
             <MenuItem Header="Sort _A → Z" Click="HeaderSortAscending_Click" />
             <MenuItem Header="Sort _Z → A" Click="HeaderSortDescending_Click" />
@@ -128,10 +142,22 @@
                 <Button Content="Filter…" Command="local:AppCommands.Filter" ToolTip="Show only rows matching a condition in the current column (Ctrl+Shift+L)" />
                 <Button Content="Clear Filters" Command="local:AppCommands.ClearFilters" ToolTip="Show all rows again" />
                 <Separator />
-                <ToggleButton Content="Freeze Top Row" IsChecked="{Binding FreezeTopRow}"
-                              ToolTip="Keep the column titles in place while scrolling" />
-                <ToggleButton Content="Freeze First Column" IsChecked="{Binding FreezeFirstColumn}"
-                              ToolTip="Keep the first column in place while scrolling sideways" />
+                <ToggleButton IsChecked="{Binding FreezeTopRow}" ToolTip="Keep the column titles in place while scrolling" AutomationProperties.Name="Freeze Top Row">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Margin="0,0,6,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Ctsv.Accent}"
+                                   Visibility="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Text="Freeze Top Row" VerticalAlignment="Center" />
+                    </StackPanel>
+                </ToggleButton>
+                <ToggleButton IsChecked="{Binding FreezeFirstColumn}" ToolTip="Keep the first column in place while scrolling sideways" AutomationProperties.Name="Freeze First Column">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Margin="0,0,6,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Ctsv.Accent}"
+                                   Visibility="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Text="Freeze First Column" VerticalAlignment="Center" />
+                    </StackPanel>
+                </ToggleButton>
             </ToolBar>
         </ToolBarTray>
 

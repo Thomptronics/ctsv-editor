@@ -59,7 +59,7 @@ public partial class MainWindow
 
         try
         {
-            using (new WaitCursor()) HtmlExporter.Save(path, doc, rows, DateTime.Now);
+            using (new WaitCursor()) HtmlExporter.Save(path, doc, rows, DateTime.Now, freezeFirstColumn: _vm.FreezeFirstColumn);
         }
         catch (Exception ex) when (IsFileError(ex) || ex is OutOfMemoryException)
         {
