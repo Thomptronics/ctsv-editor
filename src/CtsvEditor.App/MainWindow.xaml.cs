@@ -39,6 +39,7 @@ public partial class MainWindow : Window
         }
 
         _autoScrollTimer.Tick += AutoScrollTimer_Tick;
+        InitDataFeatures();
     }
 
     private CsvDocument? Doc => _vm.Document;
@@ -283,6 +284,7 @@ public partial class MainWindow : Window
                 _subscribedDoc = Doc;
                 if (Doc is not null) Doc.History.Changed += History_Changed;
                 _columnWidths = Doc is { } doc ? EstimateColumnWidths(doc) : [];
+                ResetDataFeatures();
                 RebuildGrid();
                 break;
             case nameof(MainViewModel.FreezeTopRow):
@@ -313,7 +315,8 @@ public partial class MainWindow : Window
         }
         UpdateColumnHeaders();
 
-        _rows = new RowsView(doc, titleInline: !_vm.FreezeTopRow);
+        _rows = new RowsView(doc, titleInline: !_vm.FreezeTopRow, _visibleRows);
+        _vm.VisibleRowCount = _rows.IsFiltered ? _rows.DataCount : null;
         int digits = Math.Max(2, doc.Rows.Count.ToString("N0").Length);
         Grid.RowHeaderWidth = digits * 7 + 20;
         ApplyFrozenColumns();
@@ -324,7 +327,8 @@ public partial class MainWindow : Window
     {
         if (Doc is not { } doc) return;
         foreach (var column in Grid.Columns.OfType<CsvTextColumn>())
-            column.Header = _vm.FreezeTopRow ? doc.TitleRow[column.ColumnIndex] : ColumnNames.Letter(column.ColumnIndex);
+            column.Header = HeaderContent(column.ColumnIndex,
+                _vm.FreezeTopRow ? doc.TitleRow[column.ColumnIndex] : ColumnNames.Letter(column.ColumnIndex));
     }
 
     private void ApplyFrozenColumns() =>
@@ -335,9 +339,8 @@ public partial class MainWindow : Window
         // Rows are recycled while scrolling, so every property set here must be set (or cleared) every time.
         bool titleInline = _rows?.TitleInline == true;
         bool isTitle = titleInline && _rows!.IsTitle(e.Row.Item);
-        int index = e.Row.GetIndex();
-
-        e.Row.Header = isTitle ? "" : (titleInline ? index : index + 1).ToString("N0");
+        // The row number is the row's place in the file, which differs from its grid position when filtered.
+        e.Row.Header = isTitle || _rows?.DocIndexOfView(e.Row.GetIndex()) is not int docIndex ? "" : (docIndex + 1).ToString("N0");
         if (isTitle)
         {
             e.Row.FontWeight = FontWeights.SemiBold;

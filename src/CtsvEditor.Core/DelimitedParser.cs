@@ -167,5 +167,6 @@ public static class DelimitedParser
         }
     }
 
-    private static bool IsBlank(ParsedRow row) => row.Cells.Length == 1 && row.Cells[0].Length == 0;
+    // A quoted empty value ("") is real data, not a blank line.
+    private static bool IsBlank(ParsedRow row) => row.Cells.Length == 1 && row.Cells[0].Length == 0 && row.Quoted is null;
 }

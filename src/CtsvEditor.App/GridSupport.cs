@@ -9,44 +9,98 @@ namespace CtsvEditor.App;
 
 /// <summary>
 /// The grid's rows: the document's data rows, optionally preceded by the column-title row
-/// (when "Freeze top row" is off, R4). Wraps the document's list without copying it.
+/// (when "Freeze top row" is off, R4), and optionally limited to the rows a filter lets through.
+/// Wraps the document's list without copying it; call <see cref="Rebuild"/> after rows move.
 /// </summary>
-public sealed class RowsView(CsvDocument doc, bool titleInline) : IList
+public sealed class RowsView : IList
 {
-    public CsvDocument Document { get; } = doc;
+    private readonly IReadOnlySet<CsvRow>? _filter;
+    private int[]? _visible;   // positions in Document.Rows of the rows the filter shows, ascending
+
+    public RowsView(CsvDocument doc, bool titleInline, IReadOnlySet<CsvRow>? filter)
+    {
+        Document = doc;
+        TitleInline = titleInline;
+        _filter = filter;
+        Rebuild();
+    }
+
+    public CsvDocument Document { get; }
 
     /// <summary>True when the title row is the first grid row rather than the column headers.</summary>
-    public bool TitleInline { get; } = titleInline;
+    public bool TitleInline { get; }
+
+    public bool IsFiltered => _filter is not null;
 
     private int Offset => TitleInline ? 1 : 0;
 
-    public int Count => Document.Rows.Count + Offset;
+    /// <summary>Number of data rows shown (excluding the title row).</summary>
+    public int DataCount => _visible?.Length ?? Document.Rows.Count;
+
+    public int Count => DataCount + Offset;
+
+    /// <summary>Recomputes which document positions are shown, after rows are deleted, moved or sorted.</summary>
+    public void Rebuild()
+    {
+        if (_filter is null)
+        {
+            _visible = null;
+            return;
+        }
+        var rows = Document.Rows;
+        var list = new List<int>(Math.Min(rows.Count, _filter.Count));
+        for (int i = 0; i < rows.Count; i++)
+            if (_filter.Contains(rows[i])) list.Add(i);
+        _visible = [.. list];
+    }
 
     public object? this[int index]
     {
-        get => TitleInline && index == 0 ? Document.TitleRow : Document.Rows[index - Offset];
+        get => TitleInline && index == 0 ? Document.TitleRow : Document.Rows[DocIndexAt(index - Offset)];
         set => throw new NotSupportedException();
     }
 
+    private int DocIndexAt(int dataIndex) => _visible is null ? dataIndex : _visible[dataIndex];
+
     public bool IsTitle(object? item) => ReferenceEquals(item, Document.TitleRow);
 
-    /// <summary>Converts a grid row position to a position in <see cref="CsvDocument.Rows"/> (clamped at 0).</summary>
-    public int ToDocIndex(int viewIndex) => Math.Max(0, viewIndex - Offset);
+    /// <summary>Position in <see cref="CsvDocument.Rows"/> of the row at a grid position, or null for the title row.</summary>
+    public int? DocIndexOfView(int viewIndex) =>
+        viewIndex < Offset || viewIndex >= Count ? null : DocIndexAt(viewIndex - Offset);
+
+    /// <summary>Grid position of a document row, or -1 if the filter hides it.</summary>
+    public int ViewIndexOfDoc(int docIndex)
+    {
+        if (_visible is null) return docIndex + Offset;
+        int k = Array.BinarySearch(_visible, docIndex);
+        return k < 0 ? -1 : k + Offset;
+    }
+
+    /// <summary>
+    /// For dropping rows in front of grid position <paramref name="viewIndex"/>: the matching position in
+    /// <see cref="CsvDocument.Rows"/>. Past the last shown row means just after that row.
+    /// </summary>
+    public int ToDocInsertIndex(int viewIndex)
+    {
+        int k = viewIndex - Offset;
+        if (k <= 0) return DataCount == 0 ? 0 : DocIndexAt(0);   // never above the title row
+        if (k >= DataCount) return DataCount == 0 ? Document.Rows.Count : DocIndexAt(DataCount - 1) + 1;
+        return DocIndexAt(k);
+    }
 
     public int IndexOf(object? value)
     {
         if (value is not CsvRow row) return -1;
         if (IsTitle(row)) return TitleInline ? 0 : -1;
         int i = Document.Rows.IndexOf(row);
-        return i < 0 ? -1 : i + Offset;
+        return i < 0 ? -1 : ViewIndexOfDoc(i);
     }
 
     public bool Contains(object? value) => IndexOf(value) >= 0;
 
     public IEnumerator GetEnumerator()
     {
-        if (TitleInline) yield return Document.TitleRow;
-        foreach (var r in Document.Rows) yield return r;
+        for (int i = 0; i < Count; i++) yield return this[i];
     }
 
     public void CopyTo(Array array, int index)
@@ -64,7 +118,6 @@ public sealed class RowsView(CsvDocument doc, bool titleInline) : IList
     public void Remove(object? value) => throw new NotSupportedException();
     public void RemoveAt(int index) => throw new NotSupportedException();
 }
-
 /// <summary>
 /// A text column bound to one cell position. It shows line breaks as ⏎ (one-line rows) but edits the
 /// real text, plain text only (R5). Alt+Enter inserts a line break while editing.
@@ -118,4 +171,23 @@ public static class AppCommands
     public static RoutedUICommand RenameTitle { get; } = new("Rename Column Title…", nameof(RenameTitle), typeof(AppCommands));
 
     public static RoutedUICommand ClearCells { get; } = new("Clear Contents", nameof(ClearCells), typeof(AppCommands));
+
+    public static RoutedUICommand FindNext { get; } = new("Find Next", nameof(FindNext), typeof(AppCommands),
+        [new KeyGesture(Key.F3)]);
+
+    public static RoutedUICommand FindPrevious { get; } = new("Find Previous", nameof(FindPrevious), typeof(AppCommands),
+        [new KeyGesture(Key.F3, ModifierKeys.Shift)]);
+
+    public static RoutedUICommand GoTo { get; } = new("Go To…", nameof(GoTo), typeof(AppCommands),
+        [new KeyGesture(Key.G, ModifierKeys.Control)]);
+
+    public static RoutedUICommand Sort { get; } = new("Sort…", nameof(Sort), typeof(AppCommands));
+
+    public static RoutedUICommand Filter { get; } = new("Filter…", nameof(Filter), typeof(AppCommands),
+        [new KeyGesture(Key.L, ModifierKeys.Control | ModifierKeys.Shift)]);
+
+    public static RoutedUICommand ReapplyFilters { get; } = new("Reapply Filters", nameof(ReapplyFilters), typeof(AppCommands),
+        [new KeyGesture(Key.L, ModifierKeys.Control | ModifierKeys.Alt)]);
+
+    public static RoutedUICommand ClearFilters { get; } = new("Clear All Filters", nameof(ClearFilters), typeof(AppCommands));
 }

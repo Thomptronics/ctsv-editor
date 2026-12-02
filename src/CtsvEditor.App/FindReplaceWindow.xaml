@@ -1,0 +1,60 @@
+<Window x:Class="CtsvEditor.App.FindReplaceWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Find and Replace" Width="470" SizeToContent="Height" ResizeMode="NoResize"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <Grid Margin="12">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Fields in their own grid so the taller button column doesn't stretch their rows. -->
+        <Grid VerticalAlignment="Top">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Label Content="Fi_nd what:" Target="{Binding ElementName=FindBox}" Padding="0,0,8,0" VerticalAlignment="Center" />
+            <TextBox x:Name="FindBox" Grid.Column="1" Padding="2" Margin="0,2" />
+
+            <Label Grid.Row="1" Content="Re_place with:" Target="{Binding ElementName=ReplaceBox}" Padding="0,0,8,0" VerticalAlignment="Center" />
+            <TextBox x:Name="ReplaceBox" Grid.Row="1" Grid.Column="1" Padding="2" Margin="0,2" />
+
+            <Label Grid.Row="2" Content="_Look in:" Target="{Binding ElementName=LookIn}" Padding="0,0,8,0" VerticalAlignment="Center" />
+            <ComboBox x:Name="LookIn" Grid.Row="2" Grid.Column="1" Margin="0,2" />
+
+            <StackPanel Grid.Row="3" Grid.Column="1" Margin="0,6,0,0">
+                <CheckBox x:Name="MatchCase" Content="_Match case" Margin="0,2" />
+                <CheckBox x:Name="WholeCell" Content="Match _entire cell contents" Margin="0,2" />
+                <CheckBox x:Name="UseRegex" Content="Use re_gular expressions" Margin="0,2"
+                          ToolTip="e.g. \d{3}-\d{4}. In Replace with, $1, $2 … insert captured groups." />
+            </StackPanel>
+        </Grid>
+
+        <StackPanel Grid.Column="1" Margin="10,0,0,0">
+            <Button x:Name="FindNextButton" Content="_Find Next" IsDefault="True" Padding="10,3" Margin="0,2" Click="FindNext_Click" />
+            <Button Content="Find Pre_vious" Padding="10,3" Margin="0,2" Click="FindPrevious_Click" />
+            <Button Content="_Count" Padding="10,3" Margin="0,2" Click="Count_Click" />
+            <Button Content="_Replace" Padding="10,3" Margin="0,8,0,2" Click="Replace_Click" />
+            <Button Content="Replace _All" Padding="10,3" Margin="0,2" Click="ReplaceAll_Click" />
+            <Button Content="Close" IsCancel="True" Padding="10,3" Margin="0,8,0,2" Click="Close_Click" />
+        </StackPanel>
+
+        <TextBlock x:Name="ScopeNote" Grid.Row="1" Grid.ColumnSpan="2" Foreground="Gray" Margin="0,8,0,0" TextWrapping="Wrap"
+                   Text="Searches the data rows shown in the grid. Column titles aren't searched." />
+        <TextBlock x:Name="StatusText" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,6,0,0" TextWrapping="Wrap" FontWeight="SemiBold" />
+    </Grid>
+</Window>

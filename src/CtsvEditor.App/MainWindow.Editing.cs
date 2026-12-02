@@ -19,6 +19,8 @@ public partial class MainWindow
         var kind = e.Command.Kind;
         if (kind.HasFlag(EditKind.RowOrder) && _rows is not null)
         {
+            _rows.Rebuild();
+            _vm.VisibleRowCount = _rows.IsFiltered ? _rows.DataCount : null;
             CollectionViewSource.GetDefaultView(_rows).Refresh();
             SelectRows(e.Command.AffectedRows);
         }
@@ -310,7 +312,11 @@ public partial class MainWindow
         }
 
         int firstView = dataRows[0].ViewIndex;
-        doc.History.Execute(new DeleteRowsCommand(doc, dataRows.Select(r => _rows.ToDocIndex(r.ViewIndex))));
+        var set = new HashSet<CsvRow>(dataRows.Select(r => r.Row), ReferenceEqualityComparer.Instance);
+        var indexes = new List<int>(set.Count);
+        for (int i = 0; i < doc.Rows.Count && indexes.Count < set.Count; i++)
+            if (set.Contains(doc.Rows[i])) indexes.Add(i);
+        doc.History.Execute(new DeleteRowsCommand(doc, indexes));
 
         // Put the cursor on the row that took the first deleted row's place.
         if (_rows.Count > 0 && Grid.Columns.Count > 0)

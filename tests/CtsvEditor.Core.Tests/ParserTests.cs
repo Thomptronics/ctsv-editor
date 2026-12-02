@@ -111,4 +111,12 @@ public class ParserTests
     {
         Assert.Empty(DelimitedParser.Parse("", FileFormat.Csv).Rows);
     }
+
+    [Fact]
+    public void Quoted_empty_last_row_is_data_not_a_blank_line()
+    {
+        var result = DelimitedParser.Parse("a\n1\n\"\"\n", FileFormat.Csv);
+        Assert.Equal(3, result.Rows.Count);
+        Assert.Equal(0, result.TrailingBlankLines);
+    }
 }

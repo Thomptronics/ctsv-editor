@@ -120,7 +120,14 @@ CtsvEditor.sln
 - Paste plain text from the clipboard (TSV from Excel) into a range.
 - Save; Save As with the CSV/TSV type choice and conversion rules (R8–R10), including the tab/line-break warning.
 
-### Phase 3 — Find, sort, filter
+### Phase 3 — Find, sort, filter ✅ (done 2026-12-02)
+> Built as planned. Decisions made along the way:
+> - **Find and Replace** is one modeless window (Ctrl+F / Ctrl+H; F3 / Shift+F3 repeat). It searches the data rows shown in the grid, row by row from the current cell, and wraps around. Column titles aren't searched. Replace All is one undo step and leaves rows hidden by filters alone.
+> - **Go To** (Ctrl+G) accepts a row number, a column letter or title, or both ("C120", "120, City").
+> - **Sort changes the data** and is undoable (not a view-only sort): up to three levels, Auto/Text/Number/Date. Auto uses numbers or dates only when every non-empty cell in the column is one. Empty cells always go last. The sort is stable. Column headers have a right-click menu: Sort A→Z / Z→A, Sort…, Filter…, Clear Filter, Rename.
+> - **Filters only hide rows** (Ctrl+Shift+L). Conditions: contains, doesn't contain, equals, doesn't equal, starts with, ends with, is empty, isn't empty. Filters on several columns must all match. A filtered column shows a filter mark. Row numbers stay the rows' numbers in the file. Rows are checked when a filter is applied; an edited row stays visible until Reapply Filters (Ctrl+Alt+L).
+> - **Selection stats** appear in the status bar when two or more cells are selected: count, distinct, and sum/average/min/max of the cells that are numbers.
+
 - Find / Replace (Ctrl+F / Ctrl+H) with match case, whole cell, regex, within column.
 - Go to row/column (Ctrl+G).
 - Sort by one or more columns (text / numeric / date aware), either as a view or applied to the data.
