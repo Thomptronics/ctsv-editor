@@ -200,6 +200,9 @@ public partial class MainWindow : Window
 
     private void About_Click(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
 
+    /// <summary>The chevron at the right of the menu bar: hides or shows the toolbar.</summary>
+    private void ToggleToolbar_Click(object sender, RoutedEventArgs e) => _vm.ShowToolbar = !_vm.ShowToolbar;
+
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
         // Ask about each file with unsaved changes, showing its tab while asking.

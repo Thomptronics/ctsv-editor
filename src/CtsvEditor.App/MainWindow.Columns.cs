@@ -90,7 +90,16 @@ public partial class MainWindow
 
     private void HeaderMoveRight_Click(object sender, RoutedEventArgs e) => MoveColumnsBy(HeaderMenuColumns(), +1);
 
-    // ----- Delete and move -----
+    // ----- Insert, delete and move -----
+
+    /// <summary>Inserts an empty column to the left of the leftmost selected column (or the current column).</summary>
+    private void InsertColumn_Executed(object sender, ExecutedRoutedEventArgs e)
+    {
+        if (Doc is not { } doc) return;
+        CommitEdits();
+        var selected = SelectedColumns();
+        Execute(new InsertColumnsCommand(doc, selected.Count > 0 ? selected.Min : 0));
+    }
 
     private void DeleteColumns(IReadOnlyCollection<int> columns)
     {

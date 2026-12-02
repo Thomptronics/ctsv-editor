@@ -191,4 +191,62 @@ public class ColumnTests
         doc.History.Execute(new AppendColumnsCommand(doc, 1));
         Assert.Equal("\"A\",\"B\",\"\"\n\"1\",\"2\",\"\"\n", Csv(doc).Replace("\r\n", "\n"));
     }
+
+    // ----- Insert rows and columns -----
+
+    private static string Lf(CsvDocument doc) => Csv(doc).Replace("\r\n", "\n");
+
+    [Fact]
+    public void Insert_column_goes_on_the_left_and_undoes_exactly()
+    {
+        var doc = Doc(Sample);
+        var cmd = new InsertColumnsCommand(doc, 1);
+        doc.History.Execute(cmd);
+
+        Assert.Equal(5, doc.ColumnCount);
+        Assert.Equal("A,,B,C,D\n1,,\"2\",3,4\n5,,6,\"7\",8\n", Lf(doc));
+        Assert.Equal([0, -1, 1, 2, 3], cmd.ColumnMap);
+        Assert.Equal([1], cmd.AffectedColumns);
+        Assert.Equal("Insert Column", cmd.Name);
+
+        doc.History.Undo();
+        Assert.Equal(4, doc.ColumnCount);
+        Assert.Equal(Sample, Lf(doc));
+        Assert.Equal([0, 2, 3, 4], cmd.ColumnMap);
+    }
+
+    [Fact]
+    public void Insert_column_at_the_start()
+    {
+        var doc = Doc(Sample);
+        doc.History.Execute(new InsertColumnsCommand(doc, 0));
+        Assert.StartsWith(",A,B,C,D\n,1,", Lf(doc));
+    }
+
+    [Fact]
+    public void Insert_row_goes_above_and_undoes_exactly()
+    {
+        var doc = Doc(Sample);
+        var cmd = new InsertRowsCommand(doc, 1);
+        doc.History.Execute(cmd);
+
+        Assert.Equal(3, doc.Rows.Count);
+        Assert.Same(cmd.NewRows[0], doc.Rows[1]);
+        Assert.Equal("A,B,C,D\n1,\"2\",3,4\n,,,\n5,6,\"7\",8\n", Lf(doc));
+        Assert.Equal(cmd.NewRows, cmd.AffectedRows);
+
+        doc.History.Undo();
+        Assert.Equal(Sample, Lf(doc));
+        doc.History.Redo();
+        Assert.Same(cmd.NewRows[0], doc.Rows[1]);
+    }
+
+    [Fact]
+    public void Insert_row_into_an_empty_document()
+    {
+        var doc = Doc("A,B\n");
+        doc.History.Execute(new InsertRowsCommand(doc, 0));
+        Assert.Single(doc.Rows);
+        Assert.Equal(2, doc.Rows[0].Count);
+    }
 }

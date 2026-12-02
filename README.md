@@ -31,9 +31,10 @@ and that folder.
 - **Start a new one** with **File → New**: a blank sheet of 16 columns × 32 rows that grows as you paste into it.
 - **Grid with row numbers and column titles.** The first row of the file is always the column titles.
 - **Freeze the top row and/or the first column** (View menu or toolbar). Frozen parts are shaded, larger and bold.
+- **Hide the toolbar** with View → Show Toolbar or the small chevron at the right end of the menu bar.
 - **Edit cells** (double-click, F2 or just type), cut, copy and paste (plain text only), and clear cells.
 - **Rows and columns:** select them by clicking row numbers or column headers, delete them, or drag them to a new
-  place. Edit → Move Column(s) Left / Right moves columns from the keyboard.
+  place. Edit → Insert Row adds an empty row above the current one, and Insert Column an empty column to its left.
 - **Paste anything:** if what you paste reaches past the last row or column, rows and columns are added to fit.
 - **Undo and redo** for every change, including paste, sort, Replace All and moving or deleting rows and columns.
 - **Find and Replace** with match case, whole cell, regular expressions and "this column only"; **Go To** a row.

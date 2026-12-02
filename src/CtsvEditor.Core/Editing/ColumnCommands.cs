@@ -145,6 +145,85 @@ public sealed class MoveColumnsCommand : IEditCommand, IChangesColumns
     }
 }
 
+/// <summary>Inserts empty columns in front of a column (title cells empty too).</summary>
+public sealed class InsertColumnsCommand : IEditCommand, IChangesColumns
+{
+    private readonly int _countBefore;
+    private readonly int _index;
+    private readonly int _added;
+
+    /// <param name="index">Column position the new columns go in front of; the column count means the end.</param>
+    public InsertColumnsCommand(CsvDocument doc, int index, int count = 1)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        _countBefore = doc.ColumnCount;
+        _index = Math.Clamp(index, 0, _countBefore);
+        _added = count;
+        Name = count == 1 ? "Insert Column" : $"Insert {count:N0} Columns";
+    }
+
+    public string Name { get; }
+    public EditKind Kind => EditKind.Columns;
+    public IReadOnlyList<CsvRow> AffectedRows => [];
+    public int[] ColumnMap { get; private set; } = [];
+    public IReadOnlyList<int> AffectedColumns { get; private set; } = [];
+
+    public void Apply(CsvDocument doc)
+    {
+        var sourceOf = Enumerable.Range(0, _index)
+            .Concat(Enumerable.Repeat(-1, _added))
+            .Concat(Enumerable.Range(_index, _countBefore - _index)).ToArray();
+        ColumnOps.Rearrange(doc, sourceOf);
+        ColumnMap = sourceOf;
+        AffectedColumns = Enumerable.Range(_index, _added).ToArray();
+    }
+
+    public void Revert(CsvDocument doc)
+    {
+        var sourceOf = Enumerable.Range(0, _index)
+            .Concat(Enumerable.Range(_index + _added, _countBefore - _index)).ToArray();
+        ColumnOps.Rearrange(doc, sourceOf);
+        ColumnMap = sourceOf;
+        AffectedColumns = _countBefore == 0 ? [] : [Math.Min(_index, _countBefore - 1)];
+    }
+}
+
+/// <summary>Inserts empty data rows in front of a row.</summary>
+public sealed class InsertRowsCommand : IEditCommand
+{
+    private readonly int _index;
+    private readonly CsvRow[] _rows;
+
+    /// <param name="index">Position in doc.Rows the new rows go in front of; doc.Rows.Count means the end.</param>
+    public InsertRowsCommand(CsvDocument doc, int index, int count = 1)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        _index = Math.Clamp(index, 0, doc.Rows.Count);
+        _rows = new CsvRow[count];
+        for (int i = 0; i < count; i++) _rows[i] = new CsvRow(Enumerable.Repeat(string.Empty, doc.ColumnCount).ToArray());
+        Name = count == 1 ? "Insert Row" : $"Insert {count:N0} Rows";
+    }
+
+    public string Name { get; }
+    public EditKind Kind => EditKind.RowOrder;
+    public IReadOnlyList<CsvRow> AffectedRows { get; private set; } = [];
+
+    /// <summary>The rows this command adds (the same objects every time it is redone).</summary>
+    public IReadOnlyList<CsvRow> NewRows => _rows;
+
+    public void Apply(CsvDocument doc)
+    {
+        doc.Rows.InsertRange(_index, _rows);
+        AffectedRows = _rows;
+    }
+
+    public void Revert(CsvDocument doc)
+    {
+        doc.Rows.RemoveRange(_index, _rows.Length);
+        AffectedRows = [];
+    }
+}
+
 /// <summary>Adds empty columns after the last one (used when a paste needs more room).</summary>
 public sealed class AppendColumnsCommand : IEditCommand, IChangesColumns
 {

@@ -186,6 +186,8 @@ CtsvEditor.sln
 > - **Growing paste**: a pasted block that reaches past the last row or column adds empty rows at the bottom and empty columns on the right to fit, in the same undo step as the paste ("Added 2 rows and 19 columns to fit the paste."). The cursor stays where the paste started. With filters on, the new rows are shown. A single value pasted onto a selection still just fills the selection.
 > - **Speed**: the grid looks up a row's position next to the last one first, so selecting a whole column in a 300,000-row file takes about a second (it took minutes).
 > - Also fixed: after Go To, typing goes straight into the cell (focus used to stay on the grid, not the cell).
+> - **Follow-up**: Edit → **Insert Row** (an empty row above the topmost selected row, or above the first data row from the title row) and **Insert Column** (an empty column left of the leftmost selected column); each is one undo step, and with filters on the new row is shown. The toolbar swaps Undo/Redo for Delete Column(s) (Undo and Redo stay in the Edit menu and on Ctrl+Z / Ctrl+Y). Move Column(s) Left / Right and Rename Column Title left the Edit menu; they're still in the column header's right-click menu, by dragging headers, and by double-clicking a header.
+> - **Hide the toolbar**: View → Show Toolbar, or a small chevron (⌃/⌄) at the right end of the menu bar, like the ribbon's collapse button. The choice is remembered between runs (settings.json, `ShowToolbar`).
 ## Testing
 - **Parser tests**: RFC 4180 edge cases, embedded line breaks, BOMs, mixed line endings, empty fields, very long fields.
 - **Ragged-row tests** (R2): short and long rows are reported correctly, and padding brings all rows to the widest width without losing data.

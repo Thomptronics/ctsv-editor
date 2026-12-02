@@ -312,6 +312,31 @@ public partial class MainWindow
         Execute(EditCellsCommand.Create(doc, name, changes.ToList()));
     }
 
+    // ----- Insert -----
+
+    private void Insert_CanExecute(object sender, CanExecuteRoutedEventArgs e)
+    {
+        e.CanExecute = Doc is not null && _rows is not null && !_vm.IsLoading;
+        e.Handled = true;
+    }
+
+    /// <summary>Inserts an empty row above the topmost selected row (or the current row; the top if there's none).</summary>
+    private void InsertRow_Executed(object sender, ExecutedRoutedEventArgs e)
+    {
+        if (Doc is not { } doc || _rows is null) return;
+        CommitEdits();
+
+        int viewIndex = Grid.SelectedCells.Count > 0 ? SelectedCellsByRow().FirstOrDefault().ViewIndex
+            : Grid.CurrentCell.Item is { } current ? _rows.IndexOf(current) : -1;
+        int docIndex = viewIndex < 0 ? 0 : _rows.DocIndexOfView(viewIndex) ?? 0;   // the title row: above the first data row
+
+        var insert = new InsertRowsCommand(doc, docIndex);
+        // With filters on, the new row is shown even though it hasn't been checked against the filters.
+        if (VisibleRows is { } visible)
+            foreach (var row in insert.NewRows) visible.Add(row);
+        Execute(insert);
+    }
+
     private void DeleteRows_CanExecute(object sender, CanExecuteRoutedEventArgs e)
     {
         e.CanExecute = Doc is { Rows.Count: > 0 } && Grid.SelectedCells.Count > 0;

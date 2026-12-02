@@ -74,81 +74,104 @@
     </Window.InputBindings>
 
     <DockPanel>
-        <Menu DockPanel.Dock="Top">
-            <MenuItem x:Name="FileMenu" Header="_File" SubmenuOpened="FileMenu_SubmenuOpened">
-                <MenuItem Header="_New" Command="ApplicationCommands.New" />
-                <MenuItem Header="_Open…" Command="ApplicationCommands.Open" />
-                <MenuItem x:Name="RecentMenu" Header="Recent _Files">
-                    <MenuItem Header="(none)" IsEnabled="False" />
+        <!-- Menu bar, with a small chevron at the right that hides or shows the toolbar (like the ribbon's collapse button). -->
+        <DockPanel DockPanel.Dock="Top">
+            <Button DockPanel.Dock="Right" Click="ToggleToolbar_Click" Focusable="False"
+                    FontFamily="Segoe MDL2 Assets" FontSize="10" Padding="8,4" Margin="0,0,6,0"
+                    MinWidth="0" MinHeight="0" VerticalAlignment="Center"
+                    Background="Transparent" BorderThickness="0" Opacity="0.7">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                        <Setter Property="Content" Value="&#xE70E;" />
+                        <Setter Property="ToolTip" Value="Hide the toolbar" />
+                        <Setter Property="AutomationProperties.Name" Value="Hide Toolbar" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ShowToolbar}" Value="False">
+                                <Setter Property="Content" Value="&#xE70D;" />
+                                <Setter Property="ToolTip" Value="Show the toolbar" />
+                                <Setter Property="AutomationProperties.Name" Value="Show Toolbar" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+            <Menu>
+                <MenuItem x:Name="FileMenu" Header="_File" SubmenuOpened="FileMenu_SubmenuOpened">
+                    <MenuItem Header="_New" Command="ApplicationCommands.New" />
+                    <MenuItem Header="_Open…" Command="ApplicationCommands.Open" />
+                    <MenuItem x:Name="RecentMenu" Header="Recent _Files">
+                        <MenuItem Header="(none)" IsEnabled="False" />
+                    </MenuItem>
+                    <MenuItem x:Name="ReopenMenu" Header="_Reopen with Encoding" />
+                    <MenuItem Header="_Close" Command="local:AppCommands.CloseTab" />
+                    <Separator />
+                    <MenuItem Header="_Save" Command="ApplicationCommands.Save" />
+                    <MenuItem Header="Save _As…" Command="ApplicationCommands.SaveAs" InputGestureText="Ctrl+Shift+S" />
+                    <MenuItem Header="_Export to HTML…" Command="local:AppCommands.ExportHtml" />
+                    <Separator />
+                    <MenuItem Header="Se_ttings…" Command="local:AppCommands.Settings" />
+                    <Separator />
+                    <MenuItem Header="E_xit" Click="Exit_Click" />
                 </MenuItem>
-                <MenuItem x:Name="ReopenMenu" Header="_Reopen with Encoding" />
-                <MenuItem Header="_Close" Command="local:AppCommands.CloseTab" />
-                <Separator />
-                <MenuItem Header="_Save" Command="ApplicationCommands.Save" />
-                <MenuItem Header="Save _As…" Command="ApplicationCommands.SaveAs" InputGestureText="Ctrl+Shift+S" />
-                <MenuItem Header="_Export to HTML…" Command="local:AppCommands.ExportHtml" />
-                <Separator />
-                <MenuItem Header="Se_ttings…" Command="local:AppCommands.Settings" />
-                <Separator />
-                <MenuItem Header="E_xit" Click="Exit_Click" />
-            </MenuItem>
-            <MenuItem Header="_Edit">
-                <MenuItem Header="{Binding UndoText}" Command="ApplicationCommands.Undo" />
-                <MenuItem Header="{Binding RedoText}" Command="ApplicationCommands.Redo" />
-                <Separator />
-                <MenuItem Header="Cu_t" Command="ApplicationCommands.Cut" CommandTarget="{Binding ElementName=Grid}" />
-                <MenuItem Header="_Copy" Command="ApplicationCommands.Copy" CommandTarget="{Binding ElementName=Grid}" />
-                <MenuItem Header="_Paste" Command="ApplicationCommands.Paste" CommandTarget="{Binding ElementName=Grid}" />
-                <MenuItem Header="Clear Co_ntents" Command="local:AppCommands.ClearCells" CommandTarget="{Binding ElementName=Grid}" InputGestureText="Del" />
-                <Separator />
-                <MenuItem Header="_Delete Row(s)" Command="local:AppCommands.DeleteRows" CommandTarget="{Binding ElementName=Grid}" />
-                <MenuItem Header="Delete Co_lumn(s)" Command="local:AppCommands.DeleteColumns" CommandTarget="{Binding ElementName=Grid}" />
-                <MenuItem Header="Move Column(s) Le_ft" Command="local:AppCommands.MoveColumnsLeft" CommandTarget="{Binding ElementName=Grid}" />
-                <MenuItem Header="Move Column(s) Ri_ght" Command="local:AppCommands.MoveColumnsRight" CommandTarget="{Binding ElementName=Grid}" />
-                <MenuItem Header="_Rename Column Title…" Command="local:AppCommands.RenameTitle" CommandTarget="{Binding ElementName=Grid}" />
-                <Separator />
-                <MenuItem Header="Select _All" Command="ApplicationCommands.SelectAll" CommandTarget="{Binding ElementName=Grid}" />
-                <Separator />
-                <MenuItem Header="_Find…" Command="ApplicationCommands.Find" />
-                <MenuItem Header="R_eplace…" Command="ApplicationCommands.Replace" />
-                <MenuItem Header="Find _Next" Command="local:AppCommands.FindNext" />
-                <MenuItem Header="Find Pre_vious" Command="local:AppCommands.FindPrevious" />
-                <MenuItem Header="_Go To…" Command="local:AppCommands.GoTo" />
-            </MenuItem>
-            <MenuItem Header="_Data">
-                <MenuItem Header="_Sort…" Command="local:AppCommands.Sort" />
-                <Separator />
-                <MenuItem Header="_Filter Current Column…" Command="local:AppCommands.Filter" />
-                <MenuItem Header="_Reapply Filters" Command="local:AppCommands.ReapplyFilters" />
-                <MenuItem Header="_Clear All Filters" Command="local:AppCommands.ClearFilters" />
-            </MenuItem>
-            <MenuItem Header="_View">
-                <MenuItem Header="Freeze _Top Row" IsCheckable="True" IsChecked="{Binding FreezeTopRow}" />
-                <MenuItem Header="Freeze First _Column" IsCheckable="True" IsChecked="{Binding FreezeFirstColumn}" />
-                <Separator />
-                <MenuItem Header="Zoom _In" Command="local:AppCommands.ZoomIn" />
-                <MenuItem Header="Zoom _Out" Command="local:AppCommands.ZoomOut" />
-                <MenuItem Header="_Reset Zoom" Command="local:AppCommands.ZoomReset" />
-                <Separator />
-                <MenuItem Header="_Next Tab" Command="local:AppCommands.NextTab" InputGestureText="Ctrl+Tab" />
-                <MenuItem Header="_Previous Tab" Command="local:AppCommands.PreviousTab" InputGestureText="Ctrl+Shift+Tab" />
-            </MenuItem>
-            <MenuItem Header="_Help">
-                <MenuItem Header="_About CTSV Editor" Click="About_Click" />
-            </MenuItem>
-        </Menu>
+                <MenuItem Header="_Edit">
+                    <MenuItem Header="{Binding UndoText}" Command="ApplicationCommands.Undo" />
+                    <MenuItem Header="{Binding RedoText}" Command="ApplicationCommands.Redo" />
+                    <Separator />
+                    <MenuItem Header="Cu_t" Command="ApplicationCommands.Cut" CommandTarget="{Binding ElementName=Grid}" />
+                    <MenuItem Header="_Copy" Command="ApplicationCommands.Copy" CommandTarget="{Binding ElementName=Grid}" />
+                    <MenuItem Header="_Paste" Command="ApplicationCommands.Paste" CommandTarget="{Binding ElementName=Grid}" />
+                    <MenuItem Header="Clear Co_ntents" Command="local:AppCommands.ClearCells" CommandTarget="{Binding ElementName=Grid}" InputGestureText="Del" />
+                    <Separator />
+                    <MenuItem Header="_Insert Row" Command="local:AppCommands.InsertRow" CommandTarget="{Binding ElementName=Grid}" />
+                    <MenuItem Header="Insert C_olumn" Command="local:AppCommands.InsertColumn" CommandTarget="{Binding ElementName=Grid}" />
+                    <MenuItem Header="_Delete Row(s)" Command="local:AppCommands.DeleteRows" CommandTarget="{Binding ElementName=Grid}" />
+                    <MenuItem Header="Delete Co_lumn(s)" Command="local:AppCommands.DeleteColumns" CommandTarget="{Binding ElementName=Grid}" />
+                    <Separator />
+                    <MenuItem Header="Select _All" Command="ApplicationCommands.SelectAll" CommandTarget="{Binding ElementName=Grid}" />
+                    <Separator />
+                    <MenuItem Header="_Find…" Command="ApplicationCommands.Find" />
+                    <MenuItem Header="R_eplace…" Command="ApplicationCommands.Replace" />
+                    <MenuItem Header="Find _Next" Command="local:AppCommands.FindNext" />
+                    <MenuItem Header="Find Pre_vious" Command="local:AppCommands.FindPrevious" />
+                    <MenuItem Header="_Go To…" Command="local:AppCommands.GoTo" />
+                </MenuItem>
+                <MenuItem Header="_Data">
+                    <MenuItem Header="_Sort…" Command="local:AppCommands.Sort" />
+                    <Separator />
+                    <MenuItem Header="_Filter Current Column…" Command="local:AppCommands.Filter" />
+                    <MenuItem Header="_Reapply Filters" Command="local:AppCommands.ReapplyFilters" />
+                    <MenuItem Header="_Clear All Filters" Command="local:AppCommands.ClearFilters" />
+                </MenuItem>
+                <MenuItem Header="_View">
+                    <MenuItem Header="Show Tool_bar" IsCheckable="True" IsChecked="{Binding ShowToolbar}" />
+                    <Separator />
+                    <MenuItem Header="Freeze _Top Row" IsCheckable="True" IsChecked="{Binding FreezeTopRow}" />
+                    <MenuItem Header="Freeze First _Column" IsCheckable="True" IsChecked="{Binding FreezeFirstColumn}" />
+                    <Separator />
+                    <MenuItem Header="Zoom _In" Command="local:AppCommands.ZoomIn" />
+                    <MenuItem Header="Zoom _Out" Command="local:AppCommands.ZoomOut" />
+                    <MenuItem Header="_Reset Zoom" Command="local:AppCommands.ZoomReset" />
+                    <Separator />
+                    <MenuItem Header="_Next Tab" Command="local:AppCommands.NextTab" InputGestureText="Ctrl+Tab" />
+                    <MenuItem Header="_Previous Tab" Command="local:AppCommands.PreviousTab" InputGestureText="Ctrl+Shift+Tab" />
+                </MenuItem>
+                <MenuItem Header="_Help">
+                    <MenuItem Header="_About CTSV Editor" Click="About_Click" />
+                </MenuItem>
+            </Menu>
+        </DockPanel>
 
-        <ToolBarTray DockPanel.Dock="Top" IsLocked="True">
+        <ToolBarTray DockPanel.Dock="Top" IsLocked="True"
+                     Visibility="{Binding ShowToolbar, Converter={StaticResource BoolToVis}}">
             <ToolBar>
                 <Button Content="New" Command="ApplicationCommands.New" ToolTip="New blank document, 16 columns by 32 rows (Ctrl+N)" />
                 <Button Content="Open…" Command="ApplicationCommands.Open" ToolTip="Open a .csv or .tsv file (Ctrl+O)" />
                 <Button Content="Save" Command="ApplicationCommands.Save" ToolTip="Save (Ctrl+S)" />
                 <Separator />
-                <Button Content="Undo" Command="ApplicationCommands.Undo" ToolTip="Undo (Ctrl+Z)" />
-                <Button Content="Redo" Command="ApplicationCommands.Redo" ToolTip="Redo (Ctrl+Y)" />
-                <Separator />
                 <Button Content="Delete Row(s)" Command="local:AppCommands.DeleteRows" CommandTarget="{Binding ElementName=Grid}"
                         ToolTip="Delete the selected rows (Ctrl+-)" />
+                <Button Content="Delete Column(s)" Command="local:AppCommands.DeleteColumns" CommandTarget="{Binding ElementName=Grid}"
+                        ToolTip="Delete the selected columns" />
                 <Separator />
                 <Button Content="Find…" Command="ApplicationCommands.Find" ToolTip="Find and replace (Ctrl+F, Ctrl+H)" />
                 <Button Content="Sort…" Command="local:AppCommands.Sort" ToolTip="Sort rows by one or more columns" />
@@ -260,6 +283,8 @@
                     <CommandBinding Command="local:AppCommands.ClearCells" Executed="ClearCells_Executed" CanExecute="HasSelection_CanExecute" />
                     <CommandBinding Command="local:AppCommands.DeleteRows" Executed="DeleteRows_Executed" CanExecute="DeleteRows_CanExecute" />
                     <CommandBinding Command="local:AppCommands.DeleteColumns" Executed="DeleteColumns_Executed" CanExecute="ColumnCommand_CanExecute" />
+                    <CommandBinding Command="local:AppCommands.InsertRow" Executed="InsertRow_Executed" CanExecute="Insert_CanExecute" />
+                    <CommandBinding Command="local:AppCommands.InsertColumn" Executed="InsertColumn_Executed" CanExecute="Insert_CanExecute" />
                     <CommandBinding Command="local:AppCommands.MoveColumnsLeft" Executed="MoveColumnsLeft_Executed" CanExecute="ColumnCommand_CanExecute" />
                     <CommandBinding Command="local:AppCommands.MoveColumnsRight" Executed="MoveColumnsRight_Executed" CanExecute="ColumnCommand_CanExecute" />
                     <CommandBinding Command="local:AppCommands.RenameTitle" Executed="RenameTitle_Executed" CanExecute="RenameTitle_CanExecute" />

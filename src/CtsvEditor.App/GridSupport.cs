@@ -184,6 +184,10 @@ public static class AppCommands
 
     public static RoutedUICommand DeleteColumns { get; } = new("Delete Column(s)", nameof(DeleteColumns), typeof(AppCommands));
 
+    public static RoutedUICommand InsertRow { get; } = new("Insert Row", nameof(InsertRow), typeof(AppCommands));
+
+    public static RoutedUICommand InsertColumn { get; } = new("Insert Column", nameof(InsertColumn), typeof(AppCommands));
+
     public static RoutedUICommand MoveColumnsLeft { get; } = new("Move Column(s) Left", nameof(MoveColumnsLeft), typeof(AppCommands));
 
     public static RoutedUICommand MoveColumnsRight { get; } = new("Move Column(s) Right", nameof(MoveColumnsRight), typeof(AppCommands));

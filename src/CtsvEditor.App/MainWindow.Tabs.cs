@@ -21,6 +21,7 @@ public partial class MainWindow
             _vm.FreezeTopRow = _settings.FreezeTopRow;
             _vm.FreezeFirstColumn = _settings.FreezeFirstColumn;
         }
+        _vm.ShowToolbar = _settings.ShowToolbar;
         ApplyGridFont();
         ThemeManager.Changed += (_, _) => ApplyGridStyles();
 
@@ -322,6 +323,7 @@ public partial class MainWindow
     {
         _settings.FreezeTopRow = _vm.FreezeTopRow;
         _settings.FreezeFirstColumn = _vm.FreezeFirstColumn;
+        _settings.ShowToolbar = _vm.ShowToolbar;
         _settings.Save();
     }
 }
