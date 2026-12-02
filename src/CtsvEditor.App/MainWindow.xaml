@@ -8,7 +8,8 @@
         d:DataContext="{d:DesignInstance local:MainViewModel}"
         Title="{Binding WindowTitle}"
         Width="1100" Height="700"
-        AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop">
+        AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop"
+        Closing="Window_Closing">
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
@@ -16,7 +17,15 @@
 
     <Window.CommandBindings>
         <CommandBinding Command="ApplicationCommands.Open" Executed="Open_Executed" />
+        <CommandBinding Command="ApplicationCommands.Save" Executed="Save_Executed" CanExecute="HasDocument_CanExecute" />
+        <CommandBinding Command="ApplicationCommands.SaveAs" Executed="SaveAs_Executed" CanExecute="HasDocument_CanExecute" />
+        <CommandBinding Command="ApplicationCommands.Undo" Executed="Undo_Executed" CanExecute="Undo_CanExecute" />
+        <CommandBinding Command="ApplicationCommands.Redo" Executed="Redo_Executed" CanExecute="Redo_CanExecute" />
     </Window.CommandBindings>
+
+    <Window.InputBindings>
+        <KeyBinding Command="ApplicationCommands.SaveAs" Key="S" Modifiers="Ctrl+Shift" />
+    </Window.InputBindings>
 
     <DockPanel>
         <Menu DockPanel.Dock="Top">
@@ -24,10 +33,23 @@
                 <MenuItem Header="_Open…" Command="ApplicationCommands.Open" />
                 <MenuItem x:Name="ReopenMenu" Header="_Reopen with Encoding" IsEnabled="{Binding HasDocument}" />
                 <Separator />
+                <MenuItem Header="_Save" Command="ApplicationCommands.Save" />
+                <MenuItem Header="Save _As…" Command="ApplicationCommands.SaveAs" InputGestureText="Ctrl+Shift+S" />
+                <Separator />
                 <MenuItem Header="E_xit" Click="Exit_Click" />
             </MenuItem>
             <MenuItem Header="_Edit">
+                <MenuItem Header="{Binding UndoText}" Command="ApplicationCommands.Undo" />
+                <MenuItem Header="{Binding RedoText}" Command="ApplicationCommands.Redo" />
+                <Separator />
+                <MenuItem Header="Cu_t" Command="ApplicationCommands.Cut" CommandTarget="{Binding ElementName=Grid}" />
                 <MenuItem Header="_Copy" Command="ApplicationCommands.Copy" CommandTarget="{Binding ElementName=Grid}" />
+                <MenuItem Header="_Paste" Command="ApplicationCommands.Paste" CommandTarget="{Binding ElementName=Grid}" />
+                <MenuItem Header="Clear Co_ntents" Command="local:AppCommands.ClearCells" CommandTarget="{Binding ElementName=Grid}" InputGestureText="Del" />
+                <Separator />
+                <MenuItem Header="_Delete Row(s)" Command="local:AppCommands.DeleteRows" CommandTarget="{Binding ElementName=Grid}" />
+                <MenuItem Header="_Rename Column Title…" Command="local:AppCommands.RenameTitle" CommandTarget="{Binding ElementName=Grid}" />
+                <Separator />
                 <MenuItem Header="Select _All" Command="ApplicationCommands.SelectAll" CommandTarget="{Binding ElementName=Grid}" />
             </MenuItem>
             <MenuItem Header="_View">
@@ -39,6 +61,13 @@
         <ToolBarTray DockPanel.Dock="Top" IsLocked="True">
             <ToolBar>
                 <Button Content="Open…" Command="ApplicationCommands.Open" ToolTip="Open a .csv or .tsv file (Ctrl+O)" />
+                <Button Content="Save" Command="ApplicationCommands.Save" ToolTip="Save (Ctrl+S)" />
+                <Separator />
+                <Button Content="Undo" Command="ApplicationCommands.Undo" ToolTip="Undo (Ctrl+Z)" />
+                <Button Content="Redo" Command="ApplicationCommands.Redo" ToolTip="Redo (Ctrl+Y)" />
+                <Separator />
+                <Button Content="Delete Row(s)" Command="local:AppCommands.DeleteRows" CommandTarget="{Binding ElementName=Grid}"
+                        ToolTip="Delete the selected rows (Ctrl+-)" />
                 <Separator />
                 <ToggleButton Content="Freeze Top Row" IsChecked="{Binding FreezeTopRow}"
                               ToolTip="Keep the column titles in place while scrolling" />
@@ -55,12 +84,15 @@
             <StatusBarItem Content="{Binding LineEndingText}" />
             <Separator />
             <StatusBarItem Content="{Binding SizeText}" />
+            <StatusBarItem HorizontalAlignment="Right">
+                <TextBlock Text="{Binding StatusMessage}" Foreground="#FF404040" Margin="0,0,8,0" />
+            </StatusBarItem>
         </StatusBar>
 
         <Grid>
             <DataGrid x:Name="Grid"
                       AutoGenerateColumns="False"
-                      IsReadOnly="True"
+                      IsReadOnly="False"
                       CanUserAddRows="False"
                       CanUserDeleteRows="False"
                       CanUserSortColumns="False"
@@ -74,24 +106,53 @@
                       HorizontalGridLinesBrush="#FFD8D8D8"
                       VerticalGridLinesBrush="#FFD8D8D8"
                       HeadersVisibility="All"
+                      MinRowHeight="22"
                       EnableRowVirtualization="True"
                       EnableColumnVirtualization="True"
                       VirtualizingPanel.IsVirtualizing="True"
                       VirtualizingPanel.VirtualizationMode="Recycling"
                       VirtualizingPanel.ScrollUnit="Item"
-                      LoadingRow="Grid_LoadingRow">
+                      LoadingRow="Grid_LoadingRow"
+                      BeginningEdit="Grid_BeginningEdit"
+                      CellEditEnding="Grid_CellEditEnding"
+                      PreviewMouseLeftButtonDown="Grid_PreviewMouseLeftButtonDown"
+                      PreviewMouseMove="Grid_PreviewMouseMove"
+                      PreviewMouseLeftButtonUp="Grid_PreviewMouseLeftButtonUp"
+                      PreviewKeyDown="Grid_PreviewKeyDown"
+                      LostMouseCapture="Grid_LostMouseCapture">
                 <DataGrid.CommandBindings>
-                    <CommandBinding Command="ApplicationCommands.Copy" Executed="Copy_Executed" CanExecute="Copy_CanExecute" />
+                    <CommandBinding Command="ApplicationCommands.Copy" Executed="Copy_Executed" CanExecute="HasSelection_CanExecute" />
+                    <CommandBinding Command="ApplicationCommands.Cut" Executed="Cut_Executed" CanExecute="HasSelection_CanExecute" />
+                    <CommandBinding Command="ApplicationCommands.Paste" Executed="Paste_Executed" CanExecute="Paste_CanExecute" />
+                    <CommandBinding Command="ApplicationCommands.Delete" Executed="DeleteKey_Executed" CanExecute="HasSelection_CanExecute" />
+                    <CommandBinding Command="local:AppCommands.ClearCells" Executed="ClearCells_Executed" CanExecute="HasSelection_CanExecute" />
+                    <CommandBinding Command="local:AppCommands.DeleteRows" Executed="DeleteRows_Executed" CanExecute="DeleteRows_CanExecute" />
+                    <CommandBinding Command="local:AppCommands.RenameTitle" Executed="RenameTitle_Executed" CanExecute="RenameTitle_CanExecute" />
                 </DataGrid.CommandBindings>
+                <DataGrid.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Cu_t" Command="ApplicationCommands.Cut" />
+                        <MenuItem Header="_Copy" Command="ApplicationCommands.Copy" />
+                        <MenuItem Header="_Paste" Command="ApplicationCommands.Paste" />
+                        <MenuItem Header="Clear Co_ntents" Command="local:AppCommands.ClearCells" InputGestureText="Del" />
+                        <Separator />
+                        <MenuItem Header="_Delete Row(s)" Command="local:AppCommands.DeleteRows" />
+                        <MenuItem Header="_Rename Column Title…" Command="local:AppCommands.RenameTitle" />
+                    </ContextMenu>
+                </DataGrid.ContextMenu>
                 <DataGrid.ColumnHeaderStyle>
                     <Style TargetType="DataGridColumnHeader">
                         <Setter Property="FontWeight" Value="SemiBold" />
                         <Setter Property="Padding" Value="6,3" />
+                        <Setter Property="ToolTip" Value="Double-click to rename this column title" />
+                        <EventSetter Event="MouseDoubleClick" Handler="ColumnHeader_MouseDoubleClick" />
                     </Style>
                 </DataGrid.ColumnHeaderStyle>
                 <DataGrid.RowHeaderStyle>
                     <Style TargetType="DataGridRowHeader">
                         <Setter Property="Foreground" Value="#FF606060" />
+                        <Setter Property="Cursor" Value="SizeNS" />
+                        <Setter Property="ToolTip" Value="Click to select the row; drag to move it" />
                     </Style>
                 </DataGrid.RowHeaderStyle>
                 <DataGrid.RowHeaderTemplate>
@@ -102,6 +163,11 @@
                     </DataTemplate>
                 </DataGrid.RowHeaderTemplate>
             </DataGrid>
+
+            <!-- Drop indicator for dragging rows (R7) -->
+            <Canvas x:Name="DragOverlay" IsHitTestVisible="False">
+                <Rectangle x:Name="DropIndicator" Height="3" Fill="#FF0078D4" Visibility="Collapsed" />
+            </Canvas>
 
             <TextBlock Text="Open a .csv or .tsv file (Ctrl+O), or drop one here."
                        HorizontalAlignment="Center" VerticalAlignment="Center"

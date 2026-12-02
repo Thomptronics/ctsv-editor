@@ -104,7 +104,16 @@ CtsvEditor.sln
 - Reopen with a different encoding.
 - Copy selection to the clipboard as plain text (TSV, for pasting into Excel).
 
-### Phase 2 — Editing
+### Phase 2 — Editing ✅ (done 2026-12-02)
+> Built as planned. Decisions made along the way:
+> - **Delete key**: deletes rows when whole rows are selected (by row number); otherwise clears the selected cells. Ctrl+− always deletes rows.
+> - **Alt+Enter** inserts a line break while editing a cell. Column titles are edited by double-clicking the header (or inline when the top row isn't frozen).
+> - **Paste** fills from the top-left selected cell; one value pasted onto several cells fills them all. Cells that would fall outside the grid are left out (no rows or columns are added).
+> - **Plain Save** keeps each field's original quoting, so untouched rows are byte-identical. An edited cell keeps its column's quotes and gains them if it needs them.
+> - **Save As to the other format** writes the new file and then reopens it, so the grid shows exactly what was saved; undo history starts fresh. The original file is not changed.
+> - **Encoding**: if a character can't be stored in the file's encoding (e.g. Windows-1252), Save offers to switch to UTF-8 instead of losing it.
+> - A **.csv/.tsv extension typed in Save As** wins over the type list.
+
 - Edit cells in place (F2 / type to overwrite / Enter / Tab navigation), plain text only (R5, R6).
 - Select whole rows, delete them, and drag them to reorder (R7).
 - Undo/redo (Ctrl+Z / Ctrl+Y); unsaved-changes marker in the title bar; prompt on close.

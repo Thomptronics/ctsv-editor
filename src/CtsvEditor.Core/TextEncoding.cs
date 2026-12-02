@@ -64,18 +64,35 @@ public static class TextEncodingDetector
     /// <summary>Uses the encoding the user chose, skipping that encoding's BOM if the file has one.</summary>
     public static TextEncoding ForChoice(ReadOnlySpan<byte> bytes, Encoding chosen)
     {
-        ReadOnlySpan<byte> bom = chosen.CodePage switch
-        {
-            65001 => [0xEF, 0xBB, 0xBF],
-            1200 => [0xFF, 0xFE],
-            1201 => [0xFE, 0xFF],
-            12000 => [0xFF, 0xFE, 0x00, 0x00],
-            12001 => [0x00, 0x00, 0xFE, 0xFF],
-            _ => [],
-        };
+        var bom = Bom(chosen);
         bool hasBom = bom.Length > 0 && bytes.StartsWith(bom);
         return new(chosen, hasBom, hasBom ? bom.Length : 0);
     }
+
+    /// <summary>The byte-order mark for an encoding (empty if it has none).</summary>
+    public static byte[] Bom(Encoding e) => e.CodePage switch
+    {
+        65001 => [0xEF, 0xBB, 0xBF],
+        1200 => [0xFF, 0xFE],
+        1201 => [0xFE, 0xFF],
+        12000 => [0xFF, 0xFE, 0x00, 0x00],
+        12001 => [0x00, 0x00, 0xFE, 0xFF],
+        _ => [],
+    };
+
+    /// <summary>
+    /// An encoder for saving that writes no BOM of its own and throws <see cref="EncoderFallbackException"/>
+    /// instead of silently replacing characters the encoding can't store.
+    /// </summary>
+    public static Encoding StrictForWriting(Encoding e) => e.CodePage switch
+    {
+        65001 => new UTF8Encoding(false, true),
+        1200 => new UnicodeEncoding(false, false, true),
+        1201 => new UnicodeEncoding(true, false, true),
+        12000 => new UTF32Encoding(false, false, true),
+        12001 => new UTF32Encoding(true, false, true),
+        _ => Encoding.GetEncoding(e.CodePage, EncoderFallback.ExceptionFallback, DecoderFallback.ReplacementFallback),
+    };
 
     private static bool IsValidUtf8(ReadOnlySpan<byte> bytes) => System.Text.Unicode.Utf8.IsValid(bytes);
 }
