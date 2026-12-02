@@ -8,6 +8,7 @@ public partial class App : Application
     {
         base.OnStartup(e);
         ThemeManager.Apply(AppSettings.Load().Theme);
+        FileAssociations.RefreshIfMoved();
         var window = new MainWindow();
         MainWindow = window;
         window.Show();

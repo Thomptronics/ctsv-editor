@@ -170,6 +170,8 @@ public partial class MainWindow : Window
 
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
 
+    private void About_Click(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
+
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
         // Ask about each file with unsaved changes, showing its tab while asking.
@@ -487,8 +489,16 @@ public partial class MainWindow : Window
             }
         }
 
-        Measure(doc.TitleRow);
         foreach (var row in doc.Rows.Take(200)) Measure(row);
-        return longest.Select(l => Math.Clamp(l * charWidth + padding, min, max)).ToArray();
+
+        // Titles are semi-bold, and larger when the top row is frozen; they also leave room for the sort/filter mark.
+        double titleCharWidth = (_vm.FreezeTopRow ? FrozenFontSize : Grid.FontSize) * 0.64, titlePadding = padding + 10;
+        return longest.Select((l, c) =>
+        {
+            var title = doc.TitleRow[c];
+            int nl = title.IndexOfAny(['\r', '\n']);
+            double titleWidth = (nl >= 0 ? nl : title.Length) * titleCharWidth + titlePadding;
+            return Math.Clamp(Math.Max(l * charWidth + padding, titleWidth), min, max);
+        }).ToArray();
     }
 }

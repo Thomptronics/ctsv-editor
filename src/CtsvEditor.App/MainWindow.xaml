@@ -6,7 +6,7 @@
         xmlns:local="clr-namespace:CtsvEditor.App"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance local:MainViewModel}"
-        Title="{Binding WindowTitle}"
+        Title="{Binding WindowTitle}" Icon="Assets/app.ico"
         Width="1100" Height="700"
         AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop"
         Closing="Window_Closing" PreviewKeyDown="Window_PreviewKeyDown">
@@ -124,6 +124,9 @@
                 <MenuItem Header="_Next Tab" Command="local:AppCommands.NextTab" InputGestureText="Ctrl+Tab" />
                 <MenuItem Header="_Previous Tab" Command="local:AppCommands.PreviousTab" InputGestureText="Ctrl+Shift+Tab" />
             </MenuItem>
+            <MenuItem Header="_Help">
+                <MenuItem Header="_About CTSV Editor" Click="About_Click" />
+            </MenuItem>
         </Menu>
 
         <ToolBarTray DockPanel.Dock="Top" IsLocked="True">
@@ -145,7 +148,6 @@
                 <ToggleButton IsChecked="{Binding FreezeTopRow}" ToolTip="Keep the column titles in place while scrolling" AutomationProperties.Name="Freeze Top Row">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Margin="0,0,6,0" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Ctsv.Accent}"
                                    Visibility="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}, Converter={StaticResource BoolToVis}}" />
                         <TextBlock Text="Freeze Top Row" VerticalAlignment="Center" />
                     </StackPanel>
@@ -153,7 +155,6 @@
                 <ToggleButton IsChecked="{Binding FreezeFirstColumn}" ToolTip="Keep the first column in place while scrolling sideways" AutomationProperties.Name="Freeze First Column">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Margin="0,0,6,0" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Ctsv.Accent}"
                                    Visibility="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}, Converter={StaticResource BoolToVis}}" />
                         <TextBlock Text="Freeze First Column" VerticalAlignment="Center" />
                     </StackPanel>
