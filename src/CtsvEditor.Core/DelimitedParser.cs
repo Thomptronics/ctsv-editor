@@ -24,7 +24,8 @@ public static class LineEndings
 }
 
 /// <summary>One row as read from the file, before any repair.</summary>
-public readonly record struct ParsedRow(string[] Cells, int StartLine);
+/// <param name="Quoted">Which fields were wrapped in quotes in the file; null if none were.</param>
+public readonly record struct ParsedRow(string[] Cells, int StartLine, bool[]? Quoted = null);
 
 public sealed class ParseResult
 {
@@ -32,6 +33,9 @@ public sealed class ParseResult
 
     /// <summary>Line endings between rows (not counting line breaks inside quoted cells).</summary>
     public LineEnding LineEnding { get; internal set; }
+
+    /// <summary>The line break to write between rows: the file's own, or its most common one if mixed. CRLF if none.</summary>
+    public string LineBreak { get; internal set; } = "\r\n";
 
     /// <summary>Whether the last row was followed by a line break.</summary>
     public bool EndsWithLineBreak { get; internal set; }
@@ -59,6 +63,8 @@ public static class DelimitedParser
         var result = new ParseResult();
         var cells = new List<string>();
         var field = new StringBuilder();
+        var quotedFlags = new List<bool>();
+        bool fieldQuoted = false, anyQuoted = false;
         int crlf = 0, lf = 0, cr = 0;
         int line = 1, rowStartLine = 1;
         var state = State.FieldStart;
@@ -85,8 +91,7 @@ public static class DelimitedParser
 
             if (c == delimiter)
             {
-                cells.Add(field.ToString());
-                field.Clear();
+                EndField();
                 state = State.FieldStart;
             }
             else if (c == '\r' || c == '\n')
@@ -95,10 +100,8 @@ public static class DelimitedParser
                 else if (c == '\r') cr++;
                 else lf++;
 
-                cells.Add(field.ToString());
-                field.Clear();
-                result.Rows.Add(new ParsedRow([.. cells], rowStartLine));
-                cells.Clear();
+                EndField();
+                EndRow();
                 line++;
                 rowStartLine = line;
                 state = State.FieldStart;
@@ -106,6 +109,7 @@ public static class DelimitedParser
             else if (state == State.FieldStart && honorQuotes && c == '"')
             {
                 state = State.Quoted;
+                fieldQuoted = true;
             }
             else
             {
@@ -120,8 +124,8 @@ public static class DelimitedParser
         bool pendingRow = state != State.FieldStart || cells.Count > 0 || field.Length > 0;
         if (pendingRow)
         {
-            cells.Add(field.ToString());
-            result.Rows.Add(new ParsedRow([.. cells], rowStartLine));
+            EndField();
+            EndRow();
         }
         result.EndsWithLineBreak = !pendingRow && result.Rows.Count > 0;
 
@@ -139,7 +143,28 @@ public static class DelimitedParser
             > 1 => LineEnding.Mixed,
             _ => crlf > 0 ? LineEnding.CrLf : lf > 0 ? LineEnding.Lf : LineEnding.Cr,
         };
+        result.LineBreak = crlf == 0 && lf == 0 && cr == 0 ? "\r\n"
+            : crlf >= lf && crlf >= cr ? "\r\n"
+            : lf >= cr ? "\n"
+            : "\r";
         return result;
+
+        void EndField()
+        {
+            cells.Add(field.ToString());
+            field.Clear();
+            quotedFlags.Add(fieldQuoted);
+            anyQuoted |= fieldQuoted;
+            fieldQuoted = false;
+        }
+
+        void EndRow()
+        {
+            result.Rows.Add(new ParsedRow([.. cells], rowStartLine, anyQuoted ? [.. quotedFlags] : null));
+            cells.Clear();
+            quotedFlags.Clear();
+            anyQuoted = false;
+        }
     }
 
     private static bool IsBlank(ParsedRow row) => row.Cells.Length == 1 && row.Cells[0].Length == 0;

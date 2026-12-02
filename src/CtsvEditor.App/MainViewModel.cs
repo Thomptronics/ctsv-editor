@@ -7,8 +7,8 @@ namespace CtsvEditor.App;
 public partial class MainViewModel : ObservableObject
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(WindowTitle), nameof(HasDocument), nameof(FormatText),
-        nameof(EncodingText), nameof(LineEndingText), nameof(SizeText))]
+    [NotifyPropertyChangedFor(nameof(WindowTitle), nameof(HasDocument), nameof(ShowPlaceholder), nameof(FormatText),
+        nameof(EncodingText), nameof(LineEndingText), nameof(SizeText), nameof(UndoText), nameof(RedoText))]
     private CsvDocument? _document;
 
     [ObservableProperty]
@@ -17,6 +17,10 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string _loadingText = "";
+
+    /// <summary>Short message on the right of the status bar (e.g. after a paste or save).</summary>
+    [ObservableProperty]
+    private string _statusMessage = "";
 
     /// <summary>R4: keep the column-title row in place while scrolling. On by default.</summary>
     [ObservableProperty]
@@ -42,6 +46,20 @@ public partial class MainViewModel : ObservableObject
 
     public string SizeText => Document is null ? "" : $"{Document.Rows.Count:N0} rows × {Document.ColumnCount:N0} columns";
 
+    public string UndoText => Document?.History.UndoName is { } n ? $"_Undo {n}" : "_Undo";
+
+    public string RedoText => Document?.History.RedoName is { } n ? $"_Redo {n}" : "_Redo";
+
+    /// <summary>Call after any edit or save so the title, counts and Undo/Redo labels update.</summary>
+    public void RefreshDocumentState()
+    {
+        OnPropertyChanged(nameof(WindowTitle));
+        OnPropertyChanged(nameof(SizeText));
+        OnPropertyChanged(nameof(EncodingText));
+        OnPropertyChanged(nameof(UndoText));
+        OnPropertyChanged(nameof(RedoText));
+    }
+
     /// <summary>Loads a file on a background thread. Throws on errors; the window shows them.</summary>
     public async Task<CsvDocument> OpenAsync(string path, Encoding? encoding = null)
     {
@@ -50,6 +68,7 @@ public partial class MainViewModel : ObservableObject
         try
         {
             var doc = await Task.Run(() => DocumentLoader.Load(path, encoding));
+            StatusMessage = "";
             Document = doc;
             return doc;
         }

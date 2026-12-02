@@ -1,12 +1,29 @@
 using System.ComponentModel;
 using System.Text;
+using CtsvEditor.Core.Editing;
 
 namespace CtsvEditor.Core;
 
-/// <summary>One row of cells. The indexer is what the grid binds to ("[0]", "[1]", ...).</summary>
-public sealed class CsvRow(string[] cells) : INotifyPropertyChanged
+/// <summary>
+/// One row of cells. The indexer is what the grid binds to ("[0]", "[1]", ...). Cells are changed
+/// only through edit commands (see <see cref="EditHistory"/>) so every change can be undone.
+/// </summary>
+public sealed class CsvRow : INotifyPropertyChanged
 {
-    private string[] _cells = cells;
+    private readonly string[] _cells;
+    private readonly bool[]? _quoted;
+    private readonly bool _allQuoted;
+
+    /// <param name="quoted">Which fields were quoted in the file (CSV only); may be shorter than
+    /// <paramref name="cells"/> if the row was padded. Used to save untouched rows exactly as they were.</param>
+    public CsvRow(string[] cells, bool[]? quoted = null)
+    {
+        _cells = cells;
+        if (quoted is { Length: > 0 } && Array.TrueForAll(quoted, q => q))
+            _allQuoted = true;   // padded cells in an all-quoted row are quoted too
+        else if (quoted is not null && Array.IndexOf(quoted, true) >= 0)
+            _quoted = quoted;
+    }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -14,32 +31,40 @@ public sealed class CsvRow(string[] cells) : INotifyPropertyChanged
 
     public IReadOnlyList<string> Cells => _cells;
 
-    public string this[int column]
+    public string this[int column] => (uint)column < (uint)_cells.Length ? _cells[column] : string.Empty;
+
+    /// <summary>Whether this field was wrapped in quotes in the original CSV file.</summary>
+    public bool IsQuoted(int column) =>
+        _allQuoted || (_quoted is not null && (uint)column < (uint)_quoted.Length && _quoted[column]);
+
+    internal void SetCell(int column, string value)
     {
-        get => (uint)column < (uint)_cells.Length ? _cells[column] : string.Empty;
-        set
-        {
-            if (_cells[column] == value) return;
-            _cells[column] = value;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Item[]"));
-        }
+        if (_cells[column] == value) return;
+        _cells[column] = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Item[]"));
     }
 }
 
 /// <summary>A loaded CSV or TSV file: the column-title row (R3a), the data rows, and how the file was stored.</summary>
 public sealed class CsvDocument
 {
-    public required string FilePath { get; init; }
+    private EditHistory? _history;
+
+    public required string FilePath { get; set; }
     public required FileFormat Format { get; init; }
-    public required TextEncoding Encoding { get; init; }
+    public required TextEncoding Encoding { get; set; }
     public required LineEnding LineEnding { get; init; }
+
+    /// <summary>Line break written between rows.</summary>
+    public string LineBreak { get; init; } = "\r\n";
+
     public bool EndsWithLineBreak { get; init; }
     public int TrailingBlankLines { get; init; }
 
     /// <summary>The file's first row, shown as the column titles. Empty if the file is empty.</summary>
     public required CsvRow TitleRow { get; init; }
 
-    /// <summary>All rows after the first.</summary>
+    /// <summary>All rows after the first, in display order.</summary>
     public required List<CsvRow> Rows { get; init; }
 
     public required int ColumnCount { get; init; }
@@ -50,10 +75,23 @@ public sealed class CsvDocument
     /// <summary>Line on which a quoted cell was never closed, if any.</summary>
     public int? UnclosedQuoteLine { get; init; }
 
-    /// <summary>True when the document differs from the file. Padding ragged rows counts as a change.</summary>
-    public bool IsDirty { get; set; }
+    /// <summary>True while the padding added at load time (R2) hasn't been saved yet.</summary>
+    public bool HasUnsavedRepair { get; set; }
+
+    /// <summary>Undo/redo history for this document.</summary>
+    public EditHistory History => _history ??= new EditHistory(this);
+
+    /// <summary>True when the document differs from the file on disk.</summary>
+    public bool IsDirty => HasUnsavedRepair || !History.IsAtSavePoint;
 
     public string FileName => Path.GetFileName(FilePath);
+
+    /// <summary>Marks the current state as saved.</summary>
+    public void MarkSaved()
+    {
+        HasUnsavedRepair = false;
+        History.MarkSaved();
+    }
 
     public static CsvDocument FromParse(string path, FileFormat format, TextEncoding encoding, ParseResult parse)
     {
@@ -69,7 +107,7 @@ public sealed class CsvDocument
         int columns = cells.Count == 0 ? 0 : cells.Max(r => r.Length);
 
         var rows = new List<CsvRow>(Math.Max(0, cells.Count - 1));
-        for (int i = 1; i < cells.Count; i++) rows.Add(new CsvRow(cells[i]));
+        for (int i = 1; i < cells.Count; i++) rows.Add(new CsvRow(cells[i], parse.Rows[i].Quoted));
 
         return new CsvDocument
         {
@@ -77,14 +115,15 @@ public sealed class CsvDocument
             Format = format,
             Encoding = encoding,
             LineEnding = parse.LineEnding,
+            LineBreak = parse.LineBreak,
             EndsWithLineBreak = parse.EndsWithLineBreak,
             TrailingBlankLines = parse.TrailingBlankLines,
-            TitleRow = new CsvRow(cells.Count > 0 ? cells[0] : []),
+            TitleRow = cells.Count > 0 ? new CsvRow(cells[0], parse.Rows[0].Quoted) : new CsvRow([]),
             Rows = rows,
             ColumnCount = columns,
             RaggedRows = report,
             UnclosedQuoteLine = parse.UnclosedQuoteLine,
-            IsDirty = report is { PaddedRowCount: > 0 },
+            HasUnsavedRepair = report is { PaddedRowCount: > 0 },
         };
     }
 }

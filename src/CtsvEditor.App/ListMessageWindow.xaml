@@ -1,26 +1,26 @@
-<Window x:Class="CtsvEditor.App.RaggedRowsWindow"
+<Window x:Class="CtsvEditor.App.ListMessageWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Inconsistent rows"
-        Width="560" Height="420" MinWidth="400" MinHeight="260"
+        Width="580" Height="420" MinWidth="420" MinHeight="260"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanResizeWithGrip">
     <DockPanel Margin="14">
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
             <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="28" Foreground="#FFD08000"
                        Margin="0,0,12,0" VerticalAlignment="Top" />
             <StackPanel>
-                <TextBlock x:Name="HeadingText" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" />
-                <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Margin="0,4,0,0" MaxWidth="460" />
+                <TextBlock x:Name="HeadingText" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" MaxWidth="480" />
+                <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Margin="0,4,0,0" MaxWidth="480" />
             </StackPanel>
         </StackPanel>
 
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
             <Button x:Name="CopyButton" Content="_Copy Full List" Padding="12,3" Margin="0,0,8,0" Click="Copy_Click" />
-            <Button Content="OK" Padding="24,3" IsDefault="True" IsCancel="True" Click="Ok_Click" />
+            <Button x:Name="PrimaryButton" Content="OK" Padding="18,3" MinWidth="80" IsDefault="True" Click="Primary_Click" />
+            <Button x:Name="CancelButton" Content="Cancel" Padding="18,3" MinWidth="80" Margin="8,0,0,0" IsCancel="True" Visibility="Collapsed" />
         </StackPanel>
 
         <TextBlock x:Name="MoreText" DockPanel.Dock="Bottom" Foreground="Gray" Margin="0,6,0,0" />
 
-        <ListBox x:Name="RowList" FontFamily="Consolas" />
+        <ListBox x:Name="ItemList" FontFamily="Consolas" />
     </DockPanel>
 </Window>
