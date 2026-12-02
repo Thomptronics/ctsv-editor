@@ -9,7 +9,7 @@
         <ComboBox x:Name="Condition" Margin="0,2" SelectionChanged="Condition_SelectionChanged" />
         <TextBox x:Name="ValueBox" Margin="0,4" Padding="2" />
         <CheckBox x:Name="MatchCase" Content="_Match case" Margin="0,4" />
-        <TextBlock Foreground="Gray" TextWrapping="Wrap" Margin="0,6,0,0"
+        <TextBlock Foreground="{DynamicResource Ctsv.MutedText}" TextWrapping="Wrap" Margin="0,6,0,0"
                    Text="Filters on several columns combine: a row must match all of them. Filters only hide rows; they don't change the file." />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
             <Button Content="_Apply" MinWidth="80" Padding="12,3" IsDefault="True" Click="Apply_Click" />

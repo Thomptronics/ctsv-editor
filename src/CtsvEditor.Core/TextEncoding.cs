@@ -30,6 +30,29 @@ public static class EncodingChoices
     /// <summary>The choices shown in the "Reopen with Encoding" menu.</summary>
     public static IReadOnlyList<Encoding> Menu { get; } = [Utf8, Utf16LE, Utf16BE, Windows1252];
 
+    /// <summary>
+    /// Single- and double-byte code pages offered as the encoding to assume when a file has no byte-order mark
+    /// and isn't valid UTF-8 (a setting).
+    /// </summary>
+    public static IReadOnlyList<int> FallbackCodePages { get; } = [1252, 1250, 1251, 1253, 1254, 1257, 28591, 28605, 932, 936, 949, 950];
+
+    /// <summary>The fallback encoding for a code page, or Windows-1252 if it isn't available.</summary>
+    public static Encoding Fallback(int codePage)
+    {
+        try
+        {
+            return codePage == 1252 ? Windows1252 : Encoding.GetEncoding(codePage);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
+        {
+            return Windows1252;
+        }
+    }
+
+    /// <summary>"Windows-1250 (Central European)" style name for settings lists.</summary>
+    public static string LongName(Encoding e) =>
+        string.Equals(e.EncodingName, NameOf(e), StringComparison.OrdinalIgnoreCase) ? NameOf(e) : $"{NameOf(e)} ({e.EncodingName})";
+
     public static string NameOf(Encoding e) => e.CodePage switch
     {
         65001 => "UTF-8",
@@ -38,6 +61,8 @@ public static class EncodingChoices
         12000 => "UTF-32 LE",
         12001 => "UTF-32 BE",
         1252 => "Windows-1252",
+        _ when e.WebName.StartsWith("windows-", StringComparison.OrdinalIgnoreCase) => "Windows-" + e.WebName[8..],
+        _ when e.WebName.StartsWith("iso-", StringComparison.OrdinalIgnoreCase) => e.WebName.ToUpperInvariant(),
         _ => e.WebName,
     };
 }
@@ -46,9 +71,10 @@ public static class TextEncodingDetector
 {
     /// <summary>
     /// Detects the encoding from a byte-order mark. Without one, uses UTF-8 if the bytes are
-    /// valid UTF-8, otherwise Windows-1252 (the usual encoding for files saved by older Windows apps).
+    /// valid UTF-8, otherwise <paramref name="fallback"/>: Windows-1252 unless given (the usual encoding for
+    /// files saved by older Windows apps).
     /// </summary>
-    public static TextEncoding Detect(ReadOnlySpan<byte> bytes)
+    public static TextEncoding Detect(ReadOnlySpan<byte> bytes, Encoding? fallback = null)
     {
         if (bytes.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF])) return new(EncodingChoices.Utf8, true, 3);
         if (bytes.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xFE, 0x00, 0x00])) return new(EncodingChoices.Utf32LE, true, 4);
@@ -58,7 +84,7 @@ public static class TextEncodingDetector
 
         return IsValidUtf8(bytes)
             ? new(EncodingChoices.Utf8, false, 0)
-            : new(EncodingChoices.Windows1252, false, 0);
+            : new(fallback ?? EncodingChoices.Windows1252, false, 0);
     }
 
     /// <summary>Uses the encoding the user chose, skipping that encoding's BOM if the file has one.</summary>

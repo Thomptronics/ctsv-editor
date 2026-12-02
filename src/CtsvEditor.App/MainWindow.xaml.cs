@@ -2,30 +2,29 @@
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
 using System.Windows.Input;
-using System.Windows.Media;
 using CtsvEditor.Core;
-using CtsvEditor.Core.Editing;
 using CtsvEditor.Core.Writing;
 using Microsoft.Win32;
 
 namespace CtsvEditor.App;
 
-/// <summary>Main window: opening and saving files, and building the grid. Editing and row dragging are in the other partial files.</summary>
+/// <summary>
+/// Main window: opening and saving files, and building the grid. Tabs, editing, row dragging and the
+/// data features are in the other partial files.
+/// </summary>
 public partial class MainWindow : Window
 {
-    private static readonly Brush TitleRowBackground = Freeze(new SolidColorBrush(Color.FromRgb(0xF0, 0xF0, 0xF0)));
-
     private readonly MainViewModel _vm = new();
+    private readonly AppSettings _settings = AppSettings.Load();
     private RowsView? _rows;
-    private double[] _columnWidths = [];
     private CsvDocument? _subscribedDoc;
 
     public MainWindow()
     {
         InitializeComponent();
         DataContext = _vm;
+        _vm.PropertyChanging += Vm_PropertyChanging;
         _vm.PropertyChanged += Vm_PropertyChanged;
 
         foreach (var encoding in EncodingChoices.Menu)
@@ -33,20 +32,26 @@ public partial class MainWindow : Window
             var item = new MenuItem { Header = EncodingChoices.NameOf(encoding) };
             item.Click += async (_, _) =>
             {
-                if (_vm.Document is { } doc && ConfirmSaveChanges()) await OpenFileAsync(doc.FilePath, encoding, confirm: false);
+                if (_vm.SelectedTab is { } tab && ConfirmSaveChanges())
+                    await OpenFileAsync(tab.Document.FilePath, encoding, into: tab);
             };
             ReopenMenu.Items.Add(item);
         }
 
         _autoScrollTimer.Tick += AutoScrollTimer_Tick;
         InitDataFeatures();
+        InitTabsAndSettings();
     }
 
     private CsvDocument? Doc => _vm.Document;
 
     // ----- Opening files (R1) -----
 
-    public async Task OpenFileAsync(string path, Encoding? encoding = null, bool confirm = true)
+    /// <summary>
+    /// Opens a file in a new tab, or switches to its tab if it is already open. With <paramref name="into"/>,
+    /// loads it into that tab instead (reopening with another encoding, or reloading after a change).
+    /// </summary>
+    public async Task OpenFileAsync(string path, Encoding? encoding = null, DocumentTab? into = null)
     {
         if (_vm.IsLoading) return;
 
@@ -57,20 +62,58 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (confirm && !ConfirmSaveChanges()) return;
+        string fullPath;
+        try
+        {
+            fullPath = Path.GetFullPath(path);
+        }
+        catch (Exception ex) when (IsFileError(ex))
+        {
+            MessageBox.Show(this, $"Couldn't open \"{path}\".\n\n{ex.Message}", "Can't open this file",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+
+        if (into is null && FindTab(fullPath) is { } open)
+        {
+            _vm.SelectedTab = open;
+            return;
+        }
 
         CsvDocument doc;
         try
         {
             CommitEdits();
-            doc = await _vm.OpenAsync(Path.GetFullPath(path), encoding);
+            doc = await _vm.LoadAsync(fullPath, encoding, EncodingChoices.Fallback(_settings.FallbackCodePage));
         }
         catch (Exception ex) when (IsFileError(ex) || ex is UnsupportedFileTypeException or OutOfMemoryException)
         {
-            MessageBox.Show(this, $"Couldn't open \"{Path.GetFileName(path)}\".\n\n{ex.Message}", "Can't open this file",
+            if (ex is FileNotFoundException or DirectoryNotFoundException)
+            {
+                _settings.RemoveRecent(fullPath);
+                _settings.Save();
+            }
+            MessageBox.Show(this, $"Couldn't open \"{Path.GetFileName(fullPath)}\".\n\n{ex.Message}", "Can't open this file",
                 MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
+
+        if (into is not null && _vm.Tabs.Contains(into))
+        {
+            into.Replace(doc);
+            into.TrackFile();
+            _vm.SelectedTab = into;
+        }
+        else
+        {
+            var tab = new DocumentTab(doc);
+            tab.FileTouched += Tab_FileTouched;
+            tab.TrackFile();
+            _vm.Tabs.Add(tab);
+            _vm.SelectedTab = tab;
+        }
+        _settings.AddRecent(fullPath);
+        _settings.Save();
 
         if (doc.UnclosedQuoteLine is int line)
         {
@@ -88,21 +131,27 @@ public partial class MainWindow : Window
         }
     }
 
+    private async Task OpenFilesAsync(IEnumerable<string> paths)
+    {
+        foreach (var path in paths) await OpenFileAsync(path);
+    }
+
     private async void Open_Executed(object sender, ExecutedRoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Open CSV or TSV file",
+            Title = "Open CSV or TSV files",
             Filter = FileFormats.OpenDialogFilter,
             CheckFileExists = true,
+            Multiselect = true,
         };
         if (Doc is { } doc) dialog.InitialDirectory = Path.GetDirectoryName(doc.FilePath);
-        if (dialog.ShowDialog(this) == true) await OpenFileAsync(dialog.FileName);
+        if (dialog.ShowDialog(this) == true) await OpenFilesAsync(dialog.FileNames);
     }
 
     private void Window_DragOver(object sender, DragEventArgs e)
     {
-        e.Effects = e.Data.GetData(DataFormats.FileDrop) is string[] { Length: 1 } files && FileFormats.IsSupported(files[0])
+        e.Effects = e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Any(FileFormats.IsSupported)
             ? DragDropEffects.Copy
             : DragDropEffects.None;
         e.Handled = true;
@@ -113,7 +162,9 @@ public partial class MainWindow : Window
         if (e.Data.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } files)
         {
             e.Handled = true;
-            await OpenFileAsync(files[0]);
+            // Unsupported files among several are skipped quietly; a single one gets the explanation.
+            var supported = files.Where(FileFormats.IsSupported).ToList();
+            await OpenFilesAsync(supported.Count > 0 ? supported : files.Take(1));
         }
     }
 
@@ -121,12 +172,25 @@ public partial class MainWindow : Window
 
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
-        if (!ConfirmSaveChanges()) e.Cancel = true;
+        // Ask about each file with unsaved changes, showing its tab while asking.
+        foreach (var tab in _vm.Tabs.ToList())
+        {
+            CommitEdits();
+            if (!tab.Document.IsDirty) continue;
+            _vm.SelectedTab = tab;
+            if (!ConfirmSaveChanges())
+            {
+                e.Cancel = true;
+                return;
+            }
+        }
+        SaveWindowSettings();
+        foreach (var tab in _vm.Tabs) tab.Dispose();
     }
 
     // ----- Saving (R8–R11) -----
 
-    /// <summary>If there are unsaved changes, asks whether to save them. Returns false if the user cancels (or the save fails).</summary>
+    /// <summary>If the shown file has unsaved changes, asks whether to save them. Returns false if the user cancels (or the save fails).</summary>
     private bool ConfirmSaveChanges()
     {
         CommitEdits();
@@ -186,13 +250,24 @@ public partial class MainWindow : Window
                 return;
         }
 
-        SaveTo(path, format);
+        if (FindTab(path) is { } other && other != _vm.SelectedTab)
+        {
+            MessageBox.Show(this, $"\"{Path.GetFileName(path)}\" is open in another tab. Close that tab first, or choose another name.",
+                "Save As", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (SaveTo(path, format))
+        {
+            _settings.AddRecent(Path.GetFullPath(path));
+            _settings.Save();
+        }
     }
 
-    /// <summary>Saves the document to a path and format. Returns true on success.</summary>
+    /// <summary>Saves the shown document to a path and format. Returns true on success.</summary>
     private bool SaveTo(string path, FileFormat format)
     {
-        if (Doc is not { } doc) return false;
+        if (Doc is not { } doc || _vm.SelectedTab is not { } tab) return false;
         CommitEdits();
         bool converting = format != doc.Format;
 
@@ -251,21 +326,22 @@ public partial class MainWindow : Window
         if (converting)
         {
             // The file now has different quoting rules; reload it so the grid shows exactly what was saved.
-            _ = ReloadAfterConversionAsync(path, format);
+            _ = ReloadAfterConversionAsync(path, format, tab);
             return true;
         }
 
-        doc.FilePath = path;
+        doc.FilePath = Path.GetFullPath(path);
         doc.Encoding = encoding;
         doc.MarkSaved();
+        tab.TrackFile();   // our own write isn't a change "outside the app"
         _vm.RefreshDocumentState();
         _vm.StatusMessage = $"Saved {doc.FileName}";
         return true;
     }
 
-    private async Task ReloadAfterConversionAsync(string path, FileFormat format)
+    private async Task ReloadAfterConversionAsync(string path, FileFormat format, DocumentTab tab)
     {
-        await OpenFileAsync(path, confirm: false);
+        await OpenFileAsync(path, into: tab);
         _vm.StatusMessage = $"Saved as {format.DisplayName()}. Undo history starts fresh for the new file.";
     }
 
@@ -275,6 +351,16 @@ public partial class MainWindow : Window
 
     // ----- Grid (R3, R3a, R4) -----
 
+    private void Vm_PropertyChanging(object? sender, PropertyChangingEventArgs e)
+    {
+        // Leaving a tab: finish any edit and remember how it was being viewed.
+        if (e.PropertyName == nameof(MainViewModel.SelectedTab))
+        {
+            CommitEdits();
+            SaveViewState();
+        }
+    }
+
     private void Vm_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         switch (e.PropertyName)
@@ -282,13 +368,19 @@ public partial class MainWindow : Window
             case nameof(MainViewModel.Document):
                 if (_subscribedDoc is not null) _subscribedDoc.History.Changed -= History_Changed;
                 _subscribedDoc = Doc;
-                if (Doc is not null) Doc.History.Changed += History_Changed;
-                _columnWidths = Doc is { } doc ? EstimateColumnWidths(doc) : [];
-                ResetDataFeatures();
+                if (Doc is { } doc)
+                {
+                    doc.History.Changed += History_Changed;
+                    if (_vm.SelectedTab is { } tab && tab.ColumnWidths.Length != doc.ColumnCount)
+                        tab.ColumnWidths = EstimateColumnWidths(doc);
+                }
                 RebuildGrid();
+                RestoreViewState();
+                OnDocumentShown();
                 break;
             case nameof(MainViewModel.FreezeTopRow):
                 CommitEdits();
+                ApplyGridStyles();   // header text size depends on whether the title row is frozen
                 RebuildGrid();
                 break;
             case nameof(MainViewModel.FreezeFirstColumn):
@@ -303,24 +395,42 @@ public partial class MainWindow : Window
     /// </summary>
     private void RebuildGrid()
     {
+        SaveColumnWidths();
         Grid.ItemsSource = null;
         Grid.Columns.Clear();
         _rows = null;
+        _vm.VisibleRowCount = null;
 
-        if (Doc is not { } doc) return;
+        if (Doc is not { } doc || _vm.SelectedTab is not { } tab) return;
 
         for (int i = 0; i < doc.ColumnCount; i++)
         {
-            Grid.Columns.Add(new CsvTextColumn(i, doc.LineBreak) { Width = new DataGridLength(_columnWidths[i]) });
+            Grid.Columns.Add(new CsvTextColumn(i, doc.LineBreak) { Width = new DataGridLength(tab.ColumnWidths[i]) });
         }
         UpdateColumnHeaders();
 
-        _rows = new RowsView(doc, titleInline: !_vm.FreezeTopRow, _visibleRows);
+        _rows = new RowsView(doc, titleInline: !_vm.FreezeTopRow, VisibleRows);
         _vm.VisibleRowCount = _rows.IsFiltered ? _rows.DataCount : null;
-        int digits = Math.Max(2, doc.Rows.Count.ToString("N0").Length);
-        Grid.RowHeaderWidth = digits * 7 + 20;
+        UpdateRowHeaderWidth();
         ApplyFrozenColumns();
         Grid.ItemsSource = _rows;
+    }
+
+    /// <summary>Keeps column widths the user dragged when the grid is rebuilt (filters, freeze, tab switch).</summary>
+    private void SaveColumnWidths()
+    {
+        if (_rows is null || _vm.SelectedTab is not { } tab || !ReferenceEquals(_rows.Document, tab.Document)) return;
+        var columns = Grid.Columns.OfType<CsvTextColumn>().ToList();
+        if (columns.Count != tab.ColumnWidths.Length) return;
+        foreach (var c in columns)
+            if (c.ActualWidth > 0) tab.ColumnWidths[c.ColumnIndex] = c.ActualWidth;
+    }
+
+    private void UpdateRowHeaderWidth()
+    {
+        if (Doc is not { } doc) return;
+        int digits = Math.Max(2, doc.Rows.Count.ToString("N0").Length);
+        Grid.RowHeaderWidth = Math.Ceiling(digits * Grid.FontSize * 0.6 + 20);
     }
 
     private void UpdateColumnHeaders()
@@ -331,20 +441,29 @@ public partial class MainWindow : Window
                 _vm.FreezeTopRow ? doc.TitleRow[column.ColumnIndex] : ColumnNames.Letter(column.ColumnIndex));
     }
 
-    private void ApplyFrozenColumns() =>
-        Grid.FrozenColumnCount = _vm.FreezeFirstColumn && Grid.Columns.Count > 0 ? 1 : 0;
+    /// <summary>Freezes (or unfreezes) the first column, showing its text a bit larger while frozen.</summary>
+    private void ApplyFrozenColumns()
+    {
+        bool frozen = _vm.FreezeFirstColumn && Grid.Columns.Count > 0;
+        Grid.FrozenColumnCount = frozen ? 1 : 0;
+        foreach (var column in Grid.Columns.OfType<CsvTextColumn>())
+            column.CellStyle = frozen && column.ColumnIndex == 0 ? _frozenCellStyle : null;
+        // Rows tall enough for the larger text when the first column is frozen (22 at the default size).
+        Grid.MinRowHeight = Math.Round((frozen ? FrozenFontSize : Grid.FontSize) * 1.5 + 4);
+    }
 
     private void Grid_LoadingRow(object? sender, DataGridRowEventArgs e)
     {
         // Rows are recycled while scrolling, so every property set here must be set (or cleared) every time.
         bool titleInline = _rows?.TitleInline == true;
         bool isTitle = titleInline && _rows!.IsTitle(e.Row.Item);
+
         // The row number is the row's place in the file, which differs from its grid position when filtered.
         e.Row.Header = isTitle || _rows?.DocIndexOfView(e.Row.GetIndex()) is not int docIndex ? "" : (docIndex + 1).ToString("N0");
         if (isTitle)
         {
             e.Row.FontWeight = FontWeights.SemiBold;
-            e.Row.Background = TitleRowBackground;
+            e.Row.SetResourceReference(BackgroundProperty, ThemeKeys.TitleRowBackground);
         }
         else
         {
@@ -353,9 +472,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private static double[] EstimateColumnWidths(CsvDocument doc)
+    private double[] EstimateColumnWidths(CsvDocument doc)
     {
-        const double charWidth = 7.0, padding = 16, min = 50, max = 320;
+        double charWidth = Grid.FontSize * 0.58, padding = 16, min = 50, max = 320 * Grid.FontSize / AppSettings.DefaultFontSize;
         var longest = new int[doc.ColumnCount];
         void Measure(CsvRow row)
         {
@@ -371,11 +490,5 @@ public partial class MainWindow : Window
         Measure(doc.TitleRow);
         foreach (var row in doc.Rows.Take(200)) Measure(row);
         return longest.Select(l => Math.Clamp(l * charWidth + padding, min, max)).ToArray();
-    }
-
-    private static Brush Freeze(Brush b)
-    {
-        b.Freeze();
-        return b;
     }
 }

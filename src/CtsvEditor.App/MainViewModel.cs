@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CtsvEditor.Core;
@@ -6,6 +8,29 @@ namespace CtsvEditor.App;
 
 public partial class MainViewModel : ObservableObject
 {
+    /// <summary>Open files, one per tab.</summary>
+    public ObservableCollection<DocumentTab> Tabs { get; } = [];
+
+    /// <summary>The tab being shown. <see cref="Document"/> follows it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTabs))]
+    private DocumentTab? _selectedTab;
+
+    public bool HasTabs => Tabs.Count > 0;
+
+    partial void OnSelectedTabChanged(DocumentTab? oldValue, DocumentTab? newValue)
+    {
+        if (oldValue is not null) oldValue.PropertyChanged -= SelectedTab_PropertyChanged;
+        if (newValue is not null) newValue.PropertyChanged += SelectedTab_PropertyChanged;
+        Document = newValue?.Document;
+    }
+
+    private void SelectedTab_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(DocumentTab.Document) && sender == SelectedTab) Document = SelectedTab!.Document;
+    }
+
+    /// <summary>The document in the selected tab (null when no file is open).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WindowTitle), nameof(HasDocument), nameof(ShowPlaceholder), nameof(FormatText),
         nameof(EncodingText), nameof(LineEndingText), nameof(SizeText), nameof(UndoText), nameof(RedoText))]
@@ -70,18 +95,18 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(EncodingText));
         OnPropertyChanged(nameof(UndoText));
         OnPropertyChanged(nameof(RedoText));
+        SelectedTab?.RefreshHeader();
     }
 
     /// <summary>Loads a file on a background thread. Throws on errors; the window shows them.</summary>
-    public async Task<CsvDocument> OpenAsync(string path, Encoding? encoding = null)
+    public async Task<CsvDocument> LoadAsync(string path, Encoding? encoding, Encoding fallback)
     {
         IsLoading = true;
         LoadingText = $"Loading {Path.GetFileName(path)}…";
         try
         {
-            var doc = await Task.Run(() => DocumentLoader.Load(path, encoding));
+            var doc = await Task.Run(() => DocumentLoader.Load(path, encoding, fallback));
             StatusMessage = "";
-            Document = doc;
             return doc;
         }
         finally

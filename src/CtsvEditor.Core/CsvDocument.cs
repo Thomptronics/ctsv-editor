@@ -132,9 +132,10 @@ public static class DocumentLoader
 {
     /// <summary>
     /// Loads a .csv or .tsv file. Throws <see cref="UnsupportedFileTypeException"/> for other extensions (R1).
-    /// Pass <paramref name="encoding"/> to override detection.
+    /// Pass <paramref name="encoding"/> to override detection. <paramref name="fallback"/> is used for files
+    /// without a byte-order mark that aren't valid UTF-8 (Windows-1252 if not given).
     /// </summary>
-    public static CsvDocument Load(string path, Encoding? encoding = null)
+    public static CsvDocument Load(string path, Encoding? encoding = null, Encoding? fallback = null)
     {
         var format = FileFormats.FromPath(path) ?? throw new UnsupportedFileTypeException(path);
 
@@ -146,7 +147,7 @@ public static class DocumentLoader
             fs.ReadExactly(bytes);
         }
 
-        var enc = encoding is null ? TextEncodingDetector.Detect(bytes) : TextEncodingDetector.ForChoice(bytes, encoding);
+        var enc = encoding is null ? TextEncodingDetector.Detect(bytes, fallback) : TextEncodingDetector.ForChoice(bytes, encoding);
         string text = enc.Encoding.GetString(bytes, enc.BomLength, bytes.Length - enc.BomLength);
         var parse = DelimitedParser.Parse(text, format);
         return CsvDocument.FromParse(path, format, enc, parse);

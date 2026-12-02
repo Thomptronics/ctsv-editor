@@ -5,7 +5,7 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanResizeWithGrip">
     <DockPanel Margin="14">
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
-            <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="28" Foreground="#FFD08000"
+            <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="28" Foreground="{DynamicResource Ctsv.Warning}"
                        Margin="0,0,12,0" VerticalAlignment="Top" />
             <StackPanel>
                 <TextBlock x:Name="HeadingText" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" MaxWidth="480" />
@@ -19,7 +19,7 @@
             <Button x:Name="CancelButton" Content="Cancel" Padding="18,3" MinWidth="80" Margin="8,0,0,0" IsCancel="True" Visibility="Collapsed" />
         </StackPanel>
 
-        <TextBlock x:Name="MoreText" DockPanel.Dock="Bottom" Foreground="Gray" Margin="0,6,0,0" />
+        <TextBlock x:Name="MoreText" DockPanel.Dock="Bottom" Foreground="{DynamicResource Ctsv.MutedText}" Margin="0,6,0,0" />
 
         <ListBox x:Name="ItemList" FontFamily="Consolas" />
     </DockPanel>
