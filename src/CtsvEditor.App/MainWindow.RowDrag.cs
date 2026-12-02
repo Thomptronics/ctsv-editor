@@ -138,7 +138,7 @@ public partial class MainWindow
         for (int i = 0; i < doc.Rows.Count && indexes.Count < set.Count; i++)
             if (set.Contains(doc.Rows[i])) indexes.Add(i);
 
-        var move = new MoveRowsCommand(doc, indexes, _rows.ToDocIndex(dropViewIndex));
+        var move = new MoveRowsCommand(doc, indexes, _rows.ToDocInsertIndex(dropViewIndex));
         if (!move.IsNoOp) doc.History.Execute(move);
     }
 

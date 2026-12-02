@@ -22,6 +22,15 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _statusMessage = "";
 
+    /// <summary>Data rows shown when filters hide some, or null when every row is shown.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SizeText))]
+    private int? _visibleRowCount;
+
+    /// <summary>Count, sum, average etc. of the selected cells; empty for fewer than two cells.</summary>
+    [ObservableProperty]
+    private string _statsText = "";
+
     /// <summary>R4: keep the column-title row in place while scrolling. On by default.</summary>
     [ObservableProperty]
     private bool _freezeTopRow = true;
@@ -44,7 +53,10 @@ public partial class MainViewModel : ObservableObject
 
     public string LineEndingText => Document?.LineEnding.DisplayName() ?? "";
 
-    public string SizeText => Document is null ? "" : $"{Document.Rows.Count:N0} rows × {Document.ColumnCount:N0} columns";
+    public string SizeText => Document is null ? ""
+        : VisibleRowCount is int shown
+            ? $"Showing {shown:N0} of {Document.Rows.Count:N0} rows × {Document.ColumnCount:N0} columns (filtered)"
+            : $"{Document.Rows.Count:N0} rows × {Document.ColumnCount:N0} columns";
 
     public string UndoText => Document?.History.UndoName is { } n ? $"_Undo {n}" : "_Undo";
 

@@ -34,3 +34,15 @@ public sealed class RowHeaderTextWidth : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
         throw new NotSupportedException();
 }
+
+/// <summary>Visible when the bound string isn't empty (used for status bar separators).</summary>
+public sealed class NonEmptyToVisibility : IValueConverter
+{
+    public static NonEmptyToVisibility Instance { get; } = new();
+
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        value is string { Length: > 0 } ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}

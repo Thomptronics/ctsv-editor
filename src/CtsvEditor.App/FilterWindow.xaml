@@ -1,0 +1,20 @@
+<Window x:Class="CtsvEditor.App.FilterWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Filter" Width="420" SizeToContent="Height" ResizeMode="NoResize"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="14">
+        <TextBlock x:Name="Heading" FontWeight="SemiBold" Margin="0,0,0,8" TextWrapping="Wrap" />
+        <TextBlock Text="Show only rows where this column…" Margin="0,0,0,4" />
+        <ComboBox x:Name="Condition" Margin="0,2" SelectionChanged="Condition_SelectionChanged" />
+        <TextBox x:Name="ValueBox" Margin="0,4" Padding="2" />
+        <CheckBox x:Name="MatchCase" Content="_Match case" Margin="0,4" />
+        <TextBlock Foreground="Gray" TextWrapping="Wrap" Margin="0,6,0,0"
+                   Text="Filters on several columns combine: a row must match all of them. Filters only hide rows; they don't change the file." />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="_Apply" MinWidth="80" Padding="12,3" IsDefault="True" Click="Apply_Click" />
+            <Button x:Name="ClearButton" Content="C_lear Filter" MinWidth="80" Padding="12,3" Margin="8,0,0,0" Click="Clear_Click" />
+            <Button Content="Cancel" MinWidth="80" Padding="12,3" Margin="8,0,0,0" IsCancel="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>

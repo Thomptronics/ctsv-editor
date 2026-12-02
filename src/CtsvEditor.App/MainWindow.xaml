@@ -13,6 +13,16 @@
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <ContextMenu x:Key="ColumnHeaderMenu" x:Shared="False">
+            <MenuItem Header="Sort _A → Z" Click="HeaderSortAscending_Click" />
+            <MenuItem Header="Sort _Z → A" Click="HeaderSortDescending_Click" />
+            <MenuItem Header="_Sort…" Click="HeaderSort_Click" />
+            <Separator />
+            <MenuItem Header="_Filter…" Click="HeaderFilter_Click" />
+            <MenuItem Header="_Clear Filter" Tag="ClearFilter" Click="HeaderClearFilter_Click" />
+            <Separator />
+            <MenuItem Header="_Rename Column Title…" Click="HeaderRename_Click" />
+        </ContextMenu>
     </Window.Resources>
 
     <Window.CommandBindings>
@@ -21,6 +31,15 @@
         <CommandBinding Command="ApplicationCommands.SaveAs" Executed="SaveAs_Executed" CanExecute="HasDocument_CanExecute" />
         <CommandBinding Command="ApplicationCommands.Undo" Executed="Undo_Executed" CanExecute="Undo_CanExecute" />
         <CommandBinding Command="ApplicationCommands.Redo" Executed="Redo_Executed" CanExecute="Redo_CanExecute" />
+        <CommandBinding Command="ApplicationCommands.Find" Executed="Find_Executed" CanExecute="Document_CanExecute" />
+        <CommandBinding Command="ApplicationCommands.Replace" Executed="Replace_Executed" CanExecute="Document_CanExecute" />
+        <CommandBinding Command="local:AppCommands.FindNext" Executed="FindNextCommand_Executed" CanExecute="Document_CanExecute" />
+        <CommandBinding Command="local:AppCommands.FindPrevious" Executed="FindPreviousCommand_Executed" CanExecute="Document_CanExecute" />
+        <CommandBinding Command="local:AppCommands.GoTo" Executed="GoTo_Executed" CanExecute="Document_CanExecute" />
+        <CommandBinding Command="local:AppCommands.Sort" Executed="Sort_Executed" CanExecute="Document_CanExecute" />
+        <CommandBinding Command="local:AppCommands.Filter" Executed="Filter_Executed" CanExecute="Document_CanExecute" />
+        <CommandBinding Command="local:AppCommands.ReapplyFilters" Executed="ReapplyFilters_Executed" CanExecute="ReapplyFilters_CanExecute" />
+        <CommandBinding Command="local:AppCommands.ClearFilters" Executed="ClearFilters_Executed" CanExecute="ReapplyFilters_CanExecute" />
     </Window.CommandBindings>
 
     <Window.InputBindings>
@@ -51,6 +70,19 @@
                 <MenuItem Header="_Rename Column Title…" Command="local:AppCommands.RenameTitle" CommandTarget="{Binding ElementName=Grid}" />
                 <Separator />
                 <MenuItem Header="Select _All" Command="ApplicationCommands.SelectAll" CommandTarget="{Binding ElementName=Grid}" />
+                <Separator />
+                <MenuItem Header="_Find…" Command="ApplicationCommands.Find" />
+                <MenuItem Header="R_eplace…" Command="ApplicationCommands.Replace" />
+                <MenuItem Header="Find _Next" Command="local:AppCommands.FindNext" />
+                <MenuItem Header="Find Pre_vious" Command="local:AppCommands.FindPrevious" />
+                <MenuItem Header="_Go To…" Command="local:AppCommands.GoTo" />
+            </MenuItem>
+            <MenuItem Header="_Data">
+                <MenuItem Header="_Sort…" Command="local:AppCommands.Sort" />
+                <Separator />
+                <MenuItem Header="_Filter Current Column…" Command="local:AppCommands.Filter" />
+                <MenuItem Header="_Reapply Filters" Command="local:AppCommands.ReapplyFilters" />
+                <MenuItem Header="_Clear All Filters" Command="local:AppCommands.ClearFilters" />
             </MenuItem>
             <MenuItem Header="_View">
                 <MenuItem Header="Freeze _Top Row" IsCheckable="True" IsChecked="{Binding FreezeTopRow}" />
@@ -69,6 +101,11 @@
                 <Button Content="Delete Row(s)" Command="local:AppCommands.DeleteRows" CommandTarget="{Binding ElementName=Grid}"
                         ToolTip="Delete the selected rows (Ctrl+-)" />
                 <Separator />
+                <Button Content="Find…" Command="ApplicationCommands.Find" ToolTip="Find and replace (Ctrl+F, Ctrl+H)" />
+                <Button Content="Sort…" Command="local:AppCommands.Sort" ToolTip="Sort rows by one or more columns" />
+                <Button Content="Filter…" Command="local:AppCommands.Filter" ToolTip="Show only rows matching a condition in the current column (Ctrl+Shift+L)" />
+                <Button Content="Clear Filters" Command="local:AppCommands.ClearFilters" ToolTip="Show all rows again" />
+                <Separator />
                 <ToggleButton Content="Freeze Top Row" IsChecked="{Binding FreezeTopRow}"
                               ToolTip="Keep the column titles in place while scrolling" />
                 <ToggleButton Content="Freeze First Column" IsChecked="{Binding FreezeFirstColumn}"
@@ -84,6 +121,8 @@
             <StatusBarItem Content="{Binding LineEndingText}" />
             <Separator />
             <StatusBarItem Content="{Binding SizeText}" />
+            <Separator Visibility="{Binding StatsText, Converter={x:Static local:NonEmptyToVisibility.Instance}}" />
+            <StatusBarItem Content="{Binding StatsText}" />
             <StatusBarItem HorizontalAlignment="Right">
                 <TextBlock Text="{Binding StatusMessage}" Foreground="#FF404040" Margin="0,0,8,0" />
             </StatusBarItem>
@@ -144,8 +183,10 @@
                     <Style TargetType="DataGridColumnHeader">
                         <Setter Property="FontWeight" Value="SemiBold" />
                         <Setter Property="Padding" Value="6,3" />
-                        <Setter Property="ToolTip" Value="Double-click to rename this column title" />
+                        <Setter Property="ToolTip" Value="Double-click to rename; right-click to sort or filter" />
+                        <Setter Property="ContextMenu" Value="{StaticResource ColumnHeaderMenu}" />
                         <EventSetter Event="MouseDoubleClick" Handler="ColumnHeader_MouseDoubleClick" />
+                        <EventSetter Event="ContextMenuOpening" Handler="ColumnHeader_ContextMenuOpening" />
                     </Style>
                 </DataGrid.ColumnHeaderStyle>
                 <DataGrid.RowHeaderStyle>
