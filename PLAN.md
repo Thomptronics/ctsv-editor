@@ -158,6 +158,14 @@ CtsvEditor.sln
 - Installer (MSIX or Inno Setup) or self-contained single-file exe.
 - File associations for `.csv` and `.tsv` (optional, opt-in).
 - App icon, About box, versioning.
+- `README.md` for the GitHub front page:
+  - What the app is, with light and dark screenshots.
+  - How to download and install it (once distribution is decided).
+  - Main features, and the CSV↔TSV conversion rules (R9–R11).
+  - Keyboard shortcuts.
+  - Building from source (.NET SDK, `dotnet build`, `dotnet test`, the publish command).
+  - A link to PLAN.md.
+- Choose a license before the repo is shared (none yet).
 
 ## Testing
 - **Parser tests**: RFC 4180 edge cases, embedded line breaks, BOMs, mixed line endings, empty fields, very long fields.
