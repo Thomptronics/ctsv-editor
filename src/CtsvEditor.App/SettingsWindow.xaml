@@ -21,7 +21,7 @@
 
             <Label Grid.Row="1" Content="Grid _font:" Target="{Binding ElementName=FontBox}" VerticalAlignment="Center" Padding="0,0,12,0" />
             <ComboBox x:Name="FontBox" Grid.Row="1" Grid.Column="1" Margin="0,4" />
-            <ComboBox x:Name="SizeBox" Grid.Row="1" Grid.Column="2" Margin="8,4,0,4" Width="80"
+            <ComboBox x:Name="SizeBox" Grid.Row="1" Grid.Column="2" Margin="8,4,0,4" Width="120"
                       AutomationProperties.Name="Font size" ToolTip="Text size (also View → Zoom In / Zoom Out)" />
 
             <Label Grid.Row="2" Content="_Encoding:" Target="{Binding ElementName=EncodingBox}" VerticalAlignment="Center" Padding="0,0,12,0" />
@@ -32,6 +32,14 @@
 
         <CheckBox x:Name="RememberFreeze" Margin="0,14,0,0"
                   Content="_Remember Freeze Top Row and Freeze First Column between sessions" />
+
+        <CheckBox x:Name="RegisterTypes" Margin="0,14,0,0"
+                  Content="Add CTSV Editor to the &quot;_Open with&quot; list for .csv and .tsv files" />
+        <TextBlock Foreground="{DynamicResource Ctsv.MutedText}" TextWrapping="Wrap" Margin="22,2,0,0">
+            For your Windows account only. To open these files with CTSV Editor when you double-click them,
+            <Hyperlink x:Name="DefaultAppsLink" Click="DefaultApps_Click">choose it as the default app</Hyperlink>
+            after saving.
+        </TextBlock>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
             <Button Content="OK" MinWidth="80" Padding="12,3" IsDefault="True" Click="Ok_Click" />

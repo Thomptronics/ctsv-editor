@@ -105,5 +105,45 @@ public partial class MainWindow
         else if (familyChanged) ApplyGridFont();
         _settings.Save();
         _vm.StatusMessage = "Settings saved.";
+
+        if (dialog.RegisterFileTypes != FileAssociations.IsRegistered) SetFileAssociations(dialog.RegisterFileTypes);
+    }
+
+    private void SetFileAssociations(bool register)
+    {
+        try
+        {
+            if (register) FileAssociations.Register();
+            else FileAssociations.Unregister();
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            MessageBox.Show(this, $"Couldn't change the file types.\n\n{ex.Message}", "Settings",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        if (!register)
+        {
+            _vm.StatusMessage = "CTSV Editor removed from \"Open with\" for .csv and .tsv files.";
+            return;
+        }
+        _vm.StatusMessage = "CTSV Editor added to \"Open with\" for .csv and .tsv files.";
+        if (MessageBox.Show(this,
+                "CTSV Editor is now in the \"Open with\" list for .csv and .tsv files.\n\n" +
+                "To open these files with it when you double-click them, Windows needs you to choose it as the default app. " +
+                "Open Windows Settings to do that now?",
+                "File types", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+        {
+            try
+            {
+                FileAssociations.OpenDefaultAppsSettings();
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+            {
+                MessageBox.Show(this, $"Couldn't open Windows Settings.\n\n{ex.Message}", "File types",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
     }
 }

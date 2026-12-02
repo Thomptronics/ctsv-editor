@@ -54,12 +54,12 @@ A fast, native Windows app for viewing and editing CSV and TSV files.
 ## Tech stack (recommended)
 | Choice | Why |
 |---|---|
-| **C# / .NET 9** | Native Windows, fast, good tooling. |
+| **C# / .NET 10** | Native Windows, fast, good tooling. LTS release (moved from .NET 9 in Phase 5). |
 | **WPF** | Mature, stable `DataGrid` with UI virtualization, frozen columns, and row headers; easier to ship than WinUI 3. |
 | **CommunityToolkit.Mvvm** | MVVM boilerplate (observable properties, commands). |
 | **Custom CSV/TSV parser** | Need a byte-offset row index for lazy loading, ragged-row detection, and faithful saves. |
 | **xUnit** | Unit tests for parser, writer, conversion and edit model. |
-| **MSIX or single-file self-contained exe** | Distribution; decide in Phase 5. |
+| **Single-file self-contained exe** | Distribution: one download, nothing to install (decided in Phase 5). |
 
 Alternatives considered: WinUI 3 (more modern look, but its DataGrid is in the Community Toolkit and less mature) and Avalonia (cross-platform, not needed).
 
@@ -139,7 +139,7 @@ CtsvEditor.sln
 > Built as planned. Decisions made along the way:
 > - **Tabs**: each file opens in its own tab (Open accepts several files; so do drag-and-drop and the command line). Opening a file that's already open switches to its tab. Close with Ctrl+W, the tab's ✕ or a middle-click; Ctrl+Tab / Ctrl+Shift+Tab switch. Each tab keeps its own filters, column widths, current cell and scroll position. Closing the window asks about each file with unsaved changes.
 > - **Recent files**: File → Recent Files keeps the last 10, with Clear Recent Files. Files that no longer exist drop off the list when you try to open them.
-> - **Theme**: uses the Windows 11 (Fluent) look that comes with .NET 9 WPF, and follows Windows light/dark by default (Settings can force Light or Dark). The grid is restyled to stay compact like a spreadsheet, and the row headers have their own template. Message boxes are drawn by Windows and stay light.
+> - **Theme**: uses the Windows 11 (Fluent) look that comes with WPF (.NET 9 and later), and follows Windows light/dark by default (Settings can force Light or Dark). The grid is restyled to stay compact like a spreadsheet, and the row headers have their own template. Message boxes are drawn by Windows and stay light.
 > - **Per-monitor DPI**: an app manifest declares PerMonitorV2, so text stays sharp when the window moves between monitors with different scaling.
 > - **Outside changes**: the app watches each open file. When the shown file changes on disk, it asks whether to reload, warning if that would discard unsaved changes. Other tabs are checked when shown. Saving in the app doesn't trigger it. A deleted or moved file gets a status-bar note instead.
 > - **Settings** (File → Settings…, saved in `%AppData%\CTSV Editor\settings.json`): theme, grid font and size, encoding for files that have no byte-order mark and aren't valid UTF-8 (Windows-1252 by default; several Western, Central European, Cyrillic, Greek, Turkish, Baltic and East Asian code pages), and whether the freeze choices are remembered.
@@ -154,11 +154,26 @@ CtsvEditor.sln
 - Font size: View → Zoom In / Zoom Out / Reset (Ctrl+mouse wheel, Ctrl+= to zoom in, Ctrl+0 to reset; zoom out needs a different key because Ctrl+− already deletes rows), applied to the grid and remembered between sessions.
 - Export to HTML: File → Export to HTML… writes one stand-alone `.html` file (data, styles and script all inside it; no internet or other files needed) that opens in any browser as a read-only viewer: column titles, row numbers, and a frozen header row while scrolling. Plain text only: cell text is HTML-escaped so nothing in the data can run as code. Exports the rows currently shown (respecting filters and sort order) — to confirm when built.
 
-### Phase 5 — Ship
+### Phase 5 — Ship ✅ (done 2026-12-02)
 - Installer (MSIX or Inno Setup) or self-contained single-file exe.
 - File associations for `.csv` and `.tsv` (optional, opt-in).
 - App icon, About box, versioning.
+- `README.md` for the GitHub front page:
+  - What the app is, with light and dark screenshots.
+  - How to download and install it (once distribution is decided).
+  - Main features, and the CSV↔TSV conversion rules (R9–R11).
+  - Keyboard shortcuts.
+  - Building from source (.NET SDK, `dotnet build`, `dotnet test`, the publish command).
+  - A link to PLAN.md.
+- Choose a license before the repo is shared (none yet).
 
+> **As built:**
+> - **.NET 10**: all projects target .NET 10 (LTS). Nothing else needed changing. Under .NET 10's Fluent styles a checked toolbar toggle is filled with the accent colour, so its checkmark now takes the button's text colour.
+> - **Distribution**: one self-contained `CtsvEditor.exe` for 64-bit Windows (no installer, no .NET install needed), attached to GitHub Releases. `publish.ps1` runs the tests and writes `artifacts\CtsvEditor-<version>-win-x64.exe` plus a `.sha256` file. The exe isn't code-signed, so SmartScreen may warn on first run.
+> - **File associations** (opt-in, File → Settings…): adds CTSV Editor to "Open with" for `.csv` and `.tsv` under HKCU (no admin): a ProgID per type, `OpenWithProgids`, `Applications\CtsvEditor.exe`, and Capabilities + RegisteredApplications so it appears in Settings → Default apps. Windows asks the user before making it the default; the app offers to open that Settings page. Unticking removes everything it wrote. If the exe has moved since it registered, the next start points the registration at the new location. Opening the exe or double-clicking a file while the app is already open starts a new window; that is by design (no single-instance).
+> - **Icon, version, About**: a blue grid icon (exe, windows, About box). Version 1.0.0 comes from `<Version>` in the app's project file, with product, company and copyright, shown in the exe's file properties and in Help → About (version, copyright, MIT license, GitHub link, .NET runtime).
+> - **README.md** with light and dark screenshots (`docs/screenshots/`), install, features, conversion rules, shortcuts and building from source. **LICENSE**: MIT, © 2026 Thomptronics.
+> - Also fixed: column widths now allow for the (larger, semi-bold) column titles, so short-cell columns no longer clip their titles.
 ## Testing
 - **Parser tests**: RFC 4180 edge cases, embedded line breaks, BOMs, mixed line endings, empty fields, very long fields.
 - **Ragged-row tests** (R2): short and long rows are reported correctly, and padding brings all rows to the widest width without losing data.
@@ -169,9 +184,9 @@ CtsvEditor.sln
 - **Performance check**: a generated 1 GB / 10M-row file — time to first rows, scrolling, dragging rows, search, save.
 - Manual UI check each phase, including freeze panes and drag-to-reorder.
 
-## Open questions
-1. WPF (recommended) vs. WinUI 3 for the UI?
-2. Target .NET 9, or .NET 8 LTS?
+## Open questions (answered)
+1. WPF (recommended) vs. WinUI 3 for the UI? → **WPF.**
+2. Target .NET 9, or .NET 8 LTS? → **.NET 9**, moved to **.NET 10** (LTS) in Phase 5.
 3. How large are the biggest files you expect to open? (Decides how much effort goes into lazy loading in Phase 1.)
-4. Distribution: just a local exe for yourself, or an installer for others?
-5. Source control: create a git repo here (and a GitHub remote)?
+4. Distribution: just a local exe for yourself, or an installer for others? → **A single self-contained exe**, published on GitHub Releases.
+5. Source control: create a git repo here (and a GitHub remote)? → **Yes**: `Thomptronics/ctsv-editor` (private).

@@ -34,11 +34,27 @@ public partial class SettingsWindow : Window
         EncodingBox.SelectedIndex = enc >= 0 ? enc : 0;
 
         RememberFreeze.IsChecked = current.RememberFreeze;
+        RegisterTypes.IsChecked = FileAssociations.IsRegistered;
         Result = current;
     }
 
     /// <summary>The chosen settings (a copy; the caller applies them).</summary>
     public AppSettings Result { get; private set; }
+
+    /// <summary>Whether CTSV Editor should be in Open with for .csv and .tsv (the registry is the record of this).</summary>
+    public bool RegisterFileTypes { get; private set; }
+
+    private void DefaultApps_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            FileAssociations.OpenDefaultAppsSettings();
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            MessageBox.Show(this, $"Couldn't open Windows Settings.\n\n{ex.Message}", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
 
     private void Ok_Click(object sender, RoutedEventArgs e)
     {
@@ -51,6 +67,7 @@ public partial class SettingsWindow : Window
             FallbackCodePage = _codePages[Math.Max(0, EncodingBox.SelectedIndex)],
             RememberFreeze = RememberFreeze.IsChecked == true,
         };
+        RegisterFileTypes = RegisterTypes.IsChecked == true;
         DialogResult = true;
     }
 }
