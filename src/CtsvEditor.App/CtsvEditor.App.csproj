@@ -20,7 +20,7 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
 
     <!-- Shown in Help → About and in the exe's file properties. -->
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>CTSV Editor</Product>
     <AssemblyTitle>CTSV Editor</AssemblyTitle>
     <Description>View and edit CSV and TSV files.</Description>
