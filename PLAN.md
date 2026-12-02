@@ -1,0 +1,148 @@
+# CTSV Editor — Plan
+
+A fast, native Windows app for viewing and editing CSV and TSV files.
+
+## Goals
+- Open large delimited files (100 MB+, millions of rows) quickly and scroll smoothly.
+- Edit cells and rows safely, with full undo/redo.
+- Save faithfully: change nothing the user didn't edit (encoding, line endings, quoting), except where a requirement below says otherwise.
+- Feel like a normal Windows app: tabs, keyboard shortcuts, file associations, dark/light theme.
+
+## Requirements
+
+### Files and loading
+- **R1. Only `.csv` and `.tsv` files.** The Open dialog filters to these two extensions. Drag-and-drop and the command line refuse any other extension with a clear message. The extension sets the delimiter: `.csv` uses commas, `.tsv` uses tabs.
+- **R2. Inconsistent rows: warn, then repair.** If some rows have more or fewer columns than others:
+  - Show a warning when the file loads that lists the problem rows (row number, and how many columns each has versus the expected count). If the list is long, show the first ~50 and let the user copy the full list.
+  - Repair the data by padding short rows with empty cells so every row has the same number of columns. That number is the widest row's column count, so no data is lost from long rows.
+  - Padded cells are marked as edits, so the file shows unsaved changes and saving writes the padded rows.
+
+### Display
+- **R3. Spreadsheet-style grid**, with row numbers, gridlines, and resizable columns.
+- **R3a. First row = column titles.** The file's first row is always shown as the column titles, styled differently from the data, and row numbering starts at the first data row.
+  - Titles can be edited like cells (double-click or F2), and the edit can be undone.
+  - The title row can't be selected as a data row, deleted, or dragged (R7), and data rows can't be dragged above it.
+  - On save and conversion the title row is written first, following the same quoting rules as every other row (R9–R11).
+  - If the title row has fewer cells than the widest row, R2 pads it too, leaving the new titles blank.
+- **R4. Freeze panes.** View-menu toggles (and toolbar buttons) for **Freeze top row** and **Freeze first column**, usable on their own or together. Frozen parts stay in place while the rest scrolls. This is a view setting only and is never saved into the file.
+  - "Top row" means the column-title row (R3a). It is frozen by default, and turning the freeze off lets the titles scroll away with the data.
+
+### Editing
+- **R5. Plain text only.** Cells hold plain text. No bold, italic, underline, bullets, colors or any other formatting, anywhere in the UI. Pasting from rich sources (Excel, Word, web pages) uses only the plain text.
+- **R6. Edit individual cells.**
+- **R7. Row operations:**
+  - **Select an entire row** by clicking its row number (Shift/Ctrl+click for several rows).
+  - **Delete the selected row(s)** with the Delete Row command, the context menu, or Ctrl+−.
+  - **Reorder rows by dragging** a row number up or down. A drop indicator shows where it will land, and the grid scrolls automatically near its top and bottom edges.
+  - Each of these can be undone.
+  - These apply to data rows only, not the column-title row (R3a).
+
+### Save As and format conversion
+- **R8. Save As can change the format** as well as the filename: a *Save as type* choice of CSV or TSV. The extension follows the chosen type.
+- **R9. CSV → TSV:** commas become tabs as the delimiter, and quotation marks around a cell are removed (and doubled quotes `""` inside the cell become a single `"`).
+- **R10. TSV → CSV:** tabs become commas as the delimiter, and every cell is wrapped in quotation marks (if it isn't already), so commas inside cells stay safe. Any `"` inside a cell is doubled (`""`), as CSV requires.
+
+- **R11. Tabs or line breaks inside CSV cells (CSV → TSV).** A CSV cell can legally hold a tab or a line break inside its quotes, which would break the TSV file once the quotes are removed. Before converting, warn the user and list the affected cells (row, column). The user can then replace those tabs/line breaks with spaces and continue, or cancel the Save As.
+
+## Non-goals (for v1)
+- Text formatting of any kind (see R5).
+- Formulas, charts, or anything spreadsheet-like beyond sorting/filtering.
+- Other delimited formats (semicolon, pipe) or other extensions (`.txt`).
+- Excel (.xlsx) import/export.
+- Multi-user / cloud editing.
+
+## Tech stack (recommended)
+| Choice | Why |
+|---|---|
+| **C# / .NET 9** | Native Windows, fast, good tooling. |
+| **WPF** | Mature, stable `DataGrid` with UI virtualization, frozen columns, and row headers; easier to ship than WinUI 3. |
+| **CommunityToolkit.Mvvm** | MVVM boilerplate (observable properties, commands). |
+| **Custom CSV/TSV parser** | Need a byte-offset row index for lazy loading, ragged-row detection, and faithful saves. |
+| **xUnit** | Unit tests for parser, writer, conversion and edit model. |
+| **MSIX or single-file self-contained exe** | Distribution; decide in Phase 5. |
+
+Alternatives considered: WinUI 3 (more modern look, but its DataGrid is in the Community Toolkit and less mature) and Avalonia (cross-platform, not needed).
+
+> Setup note: no .NET SDK is installed on this machine yet. Install with
+> `winget install Microsoft.DotNet.SDK.9`.
+
+## Architecture
+```
+CtsvEditor.sln
+├─ src/CtsvEditor.Core      # no UI: parsing, writing, document model, edits, undo
+│   ├─ Parsing/              # format from extension, encoding detection, tokenizer, row index, ragged-row report
+│   ├─ Document/             # CsvDocument, rows/cells, change tracking, row order
+│   ├─ Editing/              # commands (EditCell, DeleteRows, MoveRows, PadRows…) + UndoStack
+│   └─ Writing/              # serializer: faithful save, and CSV⇄TSV conversion rules
+├─ src/CtsvEditor.App       # WPF UI (views, view models, themes)
+└─ tests/CtsvEditor.Core.Tests
+```
+
+### Key design points
+- **Format from extension** (R1). Only the encoding (BOM, UTF-8 vs. ANSI/Windows-1252) and line endings are detected, from the first ~64 KB. The user can override the encoding.
+- **RFC 4180 parsing**, including quoted fields with embedded delimiters, quotes (`""`) and line breaks. The parser records each row's column count so ragged rows (R2) are found in the same pass.
+- **Lazy loading**: build an index of row start offsets on a background thread, and parse rows on demand as the grid scrolls. Small files (< ~20 MB) load fully into memory. The ragged-row warning appears once indexing finishes.
+- **Row order as a mapping**: deleting and dragging rows (R7) changes a list of row references, not the file data, so moves are cheap and easy to undo even in huge files.
+- **Sparse edits**: unedited rows stay as original bytes, and edited rows/cells live in an overlay. A plain Save streams the original bytes for untouched rows.
+- **Conversion on Save As** (R8–R10): every row is parsed to plain values and rewritten using the target format's rules, never by find-and-replace on raw text.
+- **Undo/redo**: command pattern over the overlay. Every edit is undoable, including bulk ones (paste, delete rows, move rows).
+- **Safe save**: write to a temp file, then replace the original in one step; optional `.bak`.
+
+## Features by phase
+
+### Phase 1 — Viewer ✅ (done 2026-12-02)
+> Built as planned, except that files load fully into memory (1M rows / 90 MB: ~2.4 s, ~0.9 GB RAM in a Debug build).
+> Lazy loading waits until we know how large your files get (open question 3).
+> Rows have a fixed height, so line breaks inside a cell are shown as ⏎ (display only).
+
+- Open via File > Open (filtered to `.csv`/`.tsv`), drag-and-drop, and command line (`CtsvEditor.exe file.csv`), rejecting other extensions (R1).
+- Spreadsheet-style virtualized grid with row numbers and resizable columns (R3).
+- Ragged-row warning listing the problem rows, with short rows padded (R2).
+- First row shown as column titles (R3a).
+- Freeze top row / first column toggles (R4).
+- Status bar: format, encoding, line endings, row/column count.
+- Reopen with a different encoding.
+- Copy selection to the clipboard as plain text (TSV, for pasting into Excel).
+
+### Phase 2 — Editing
+- Edit cells in place (F2 / type to overwrite / Enter / Tab navigation), plain text only (R5, R6).
+- Select whole rows, delete them, and drag them to reorder (R7).
+- Undo/redo (Ctrl+Z / Ctrl+Y); unsaved-changes marker in the title bar; prompt on close.
+- Paste plain text from the clipboard (TSV from Excel) into a range.
+- Save; Save As with the CSV/TSV type choice and conversion rules (R8–R10), including the tab/line-break warning.
+
+### Phase 3 — Find, sort, filter
+- Find / Replace (Ctrl+F / Ctrl+H) with match case, whole cell, regex, within column.
+- Go to row/column (Ctrl+G).
+- Sort by one or more columns (text / numeric / date aware), either as a view or applied to the data.
+- Column filters (contains, equals, empty / not empty).
+- Column stats for the selection: count, distinct, min/max/sum for numbers.
+- Later, if wanted: column operations (insert, delete, rename header, reorder).
+
+### Phase 4 — Polish
+- Tabs for multiple open files; recent files list.
+- Light/dark theme following Windows; per-monitor DPI.
+- Detect when the file changes outside the app and offer to reload.
+- Settings: default encoding, font, whether freeze settings are remembered.
+
+### Phase 5 — Ship
+- Installer (MSIX or Inno Setup) or self-contained single-file exe.
+- File associations for `.csv` and `.tsv` (optional, opt-in).
+- App icon, About box, versioning.
+
+## Testing
+- **Parser tests**: RFC 4180 edge cases, embedded line breaks, BOMs, mixed line endings, empty fields, very long fields.
+- **Ragged-row tests** (R2): short and long rows are reported correctly, and padding brings all rows to the widest width without losing data.
+- **Extension tests** (R1): `.csv`/`.tsv` open (any letter case); other extensions are refused.
+- **Save tests**: open → save with no edits gives a byte-identical file (for files with no ragged rows).
+- **Conversion tests** (R9, R10): CSV→TSV removes surrounding quotes and un-doubles `""`; TSV→CSV quotes every cell and doubles inner `"`; CSV→TSV→CSV keeps every cell's value; cells with tabs/line breaks trigger the warning.
+- **Row operation tests** (R7): delete and move, single and multiple rows, and the undo of each, restore the exact prior state. The title row (R3a) can't be deleted or moved, and no row can be moved above it.
+- **Performance check**: a generated 1 GB / 10M-row file — time to first rows, scrolling, dragging rows, search, save.
+- Manual UI check each phase, including freeze panes and drag-to-reorder.
+
+## Open questions
+1. WPF (recommended) vs. WinUI 3 for the UI?
+2. Target .NET 9, or .NET 8 LTS?
+3. How large are the biggest files you expect to open? (Decides how much effort goes into lazy loading in Phase 1.)
+4. Distribution: just a local exe for yourself, or an installer for others?
+5. Source control: create a git repo here (and a GitHub remote)?

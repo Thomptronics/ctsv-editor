@@ -1,0 +1,6 @@
+# Normalize line endings for source files.
+* text=auto
+
+# CSV/TSV test data must keep its exact bytes (line endings, BOMs).
+*.csv -text
+*.tsv -text
