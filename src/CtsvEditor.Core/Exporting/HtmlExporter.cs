@@ -14,6 +14,10 @@ public readonly record struct ExportRow(int Number, CsvRow Row);
 /// as JSON, and a small script shows it with a frozen header row, row numbers, search and click-to-sort.
 /// The first column can be frozen too, as in the editor. Frozen parts use slightly larger text on a tinted background.
 /// Nothing is loaded from elsewhere, and cell text is only ever shown as text, never run as HTML or script.
+/// <para>
+/// One special rule: a column titled "Security Answers" directly followed by one titled "Password" is left out of
+/// the page, and each Password cell shows that row's Security Answers as its tooltip (when both cells have text).
+/// </para>
 /// </summary>
 public static class HtmlExporter
 {
@@ -43,8 +47,30 @@ public static class HtmlExporter
         File.Move(temp, path, overwrite: true);
     }
 
+    public const string SecurityAnswersTitle = "Security Answers";
+    public const string PasswordTitle = "Password";
+
+    /// <summary>
+    /// The columns the page shows, in order, and for each shown column that gets tooltips, the hidden column they come
+    /// from: every "Security Answers" column directly followed by a "Password" column (titles compared ignoring case and
+    /// surrounding spaces) is hidden, and its text becomes the Password cells' tooltips.
+    /// </summary>
+    public static (int[] Shown, IReadOnlyDictionary<int, int> TooltipFrom) PlanColumns(CsvDocument doc)
+    {
+        var tooltipFrom = new Dictionary<int, int>();
+        for (int c = 0; c + 1 < doc.ColumnCount; c++)
+            if (IsTitle(doc.TitleRow[c], SecurityAnswersTitle) && IsTitle(doc.TitleRow[c + 1], PasswordTitle))
+                tooltipFrom[c + 1] = c;
+        var hidden = tooltipFrom.Values.ToHashSet();
+        return (Enumerable.Range(0, doc.ColumnCount).Where(c => !hidden.Contains(c)).ToArray(), tooltipFrom);
+    }
+
+    private static bool IsTitle(string title, string wanted) => string.Equals(title.Trim(), wanted, StringComparison.OrdinalIgnoreCase);
+
     private static string BuildJson(CsvDocument doc, IEnumerable<ExportRow> rows, DateTime exportedAt, bool freezeFirstColumn)
     {
+        var (shown, tooltipFrom) = PlanColumns(doc);
+        var tips = new List<(int Row, int Cell, string Text)>();
         using var stream = new MemoryStream();
         using (var w = new Utf8JsonWriter(stream, new JsonWriterOptions { Encoder = s_encoder }))
         {
@@ -52,18 +78,38 @@ public static class HtmlExporter
             w.WriteString("file", doc.FileName);
             w.WriteString("exported", exportedAt.ToString("yyyy-MM-dd HH:mm"));
             w.WriteNumber("totalRows", doc.Rows.Count);
-            w.WriteBoolean("freezeFirstColumn", freezeFirstColumn && doc.ColumnCount > 0);
+            w.WriteBoolean("freezeFirstColumn", freezeFirstColumn && shown.Length > 0);
             w.WriteStartArray("columns");
-            for (int c = 0; c < doc.ColumnCount; c++)
+            foreach (int c in shown)
                 w.WriteStringValue(string.IsNullOrWhiteSpace(doc.TitleRow[c]) ? ColumnNames.Letter(c) : doc.TitleRow[c]);
             w.WriteEndArray();
-            // Each row: [row number, cell, cell, …]
+            // Each row: [row number, cell, cell, …], shown columns only.
             w.WriteStartArray("rows");
+            int rowPos = 0;
             foreach (var (number, row) in rows)
             {
                 w.WriteStartArray();
                 w.WriteNumberValue(number);
-                for (int c = 0; c < doc.ColumnCount; c++) w.WriteStringValue(row[c]);
+                for (int k = 0; k < shown.Length; k++)
+                {
+                    string value = row[shown[k]];
+                    w.WriteStringValue(value);
+                    if (tooltipFrom.TryGetValue(shown[k], out int from) && !string.IsNullOrWhiteSpace(value)
+                        && !string.IsNullOrWhiteSpace(row[from]))
+                        tips.Add((rowPos, k + 1, row[from]));
+                }
+                w.WriteEndArray();
+                rowPos++;
+            }
+            w.WriteEndArray();
+            // Tooltips from hidden columns: [position in rows, position in that row's array, text], only where there is one.
+            w.WriteStartArray("tips");
+            foreach (var (r, cell, text) in tips)
+            {
+                w.WriteStartArray();
+                w.WriteNumberValue(r);
+                w.WriteNumberValue(cell);
+                w.WriteStringValue(text);
                 w.WriteEndArray();
             }
             w.WriteEndArray();
@@ -85,9 +131,9 @@ public static class HtmlExporter
 <meta name="generator" content="CTSV Editor">
 <title>{{TITLE}}</title>
 <style>
-  :root { color-scheme: light dark; --bg:#fff; --fg:#1b1b1b; --muted:#6e6e6e; --line:#d8d8d8; --head:#f3f3f3; --hover:#eef5fc; --accent:#0067c0; --mark:#fff3b0; --frozen:#e5edf6; }
+  :root { color-scheme: light dark; --bg:#fff; --fg:#1b1b1b; --muted:#6e6e6e; --line:#d8d8d8; --head:#f3f3f3; --hover:#eef5fc; --accent:#0067c0; --mark:#fff3b0; --frozen:#e5edf6; --alt:rgba(0,0,0,.04); }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#1f1f1f; --fg:#e8e8e8; --muted:#9e9e9e; --line:#3c3c3c; --head:#2a2a2a; --hover:#26323d; --accent:#4ca6ff; --mark:#5c4b00; --frozen:#263445; }
+    :root { --bg:#1f1f1f; --fg:#e8e8e8; --muted:#9e9e9e; --line:#3c3c3c; --head:#2a2a2a; --hover:#26323d; --accent:#4ca6ff; --mark:#5c4b00; --frozen:#263445; --alt:rgba(255,255,255,.05); }
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 14px "Segoe UI", system-ui, -apple-system, sans-serif; }
@@ -107,10 +153,13 @@ public static class HtmlExporter
   /* A frozen first column (as frozen in the editor) stays beside the row numbers, with slightly larger text and a tint. */
   .frozen { position: sticky; left: var(--numw, 0px); z-index: 1; background: var(--frozen); font-size: 15px; font-weight: 600; border-right: 2px solid var(--line); }
   thead th.frozen { z-index: 3; }
+  /* Every other row is faintly shaded (by position in the list shown, so it follows sorting and search). */
+  tbody tr.alt { background: var(--alt); }
   tbody tr:hover td { background: var(--hover); }
   tbody tr:hover td.num { background: var(--head); }
   tbody tr:hover td.frozen { background: var(--hover); }
   tr.spacer td { border: 0; padding: 0; height: auto; background: none !important; }
+  td.tip { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; cursor: help; }
   .arrow { color: var(--accent); }
   .empty { padding: 24px; color: var(--muted); }
   footer { padding: 4px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
@@ -132,6 +181,9 @@ public static class HtmlExporter
   var data = JSON.parse(document.getElementById("data").textContent);
   var cols = data.columns, rows = data.rows, ROW_H = 24, OVERSCAN = 20, frozen = !!data.freezeFirstColumn;
   var view = rows.map(function (_, i) { return i; });
+  // Tooltips taken from a hidden column (e.g. Security Answers on Password cells): tipAt[row][cell] = text.
+  var tipAt = {};
+  (data.tips || []).forEach(function (t) { (tipAt[t[0]] || (tipAt[t[0]] = {}))[t[1]] = t[2]; });
   var sortCol = -1, sortDir = 1, query = "";
   var wrap = document.getElementById("wrap"), body = document.getElementById("body"), head = document.getElementById("head");
 
@@ -225,12 +277,14 @@ public static class HtmlExporter
     var frag = document.createDocumentFragment();
     frag.appendChild(spacer(first * ROW_H));
     for (var i = first; i < last; i++) {
-      var r = rows[view[i]], tr = document.createElement("tr");
+      var r = rows[view[i]], tips = tipAt[view[i]], tr = document.createElement("tr");
+      if (i % 2) tr.className = "alt";
       var n = document.createElement("td"); n.className = "num"; n.textContent = r[0].toLocaleString(); tr.appendChild(n);
       for (var c = 1; c < r.length; c++) {
         var td = document.createElement("td"); td.textContent = shown(r[c]);
         if (frozen && c === 1) td.className = "frozen";
-        if (r[c].length > 40 || /[\r\n\t]/.test(r[c])) td.title = r[c];
+        if (tips && tips[c] !== undefined) { td.title = tips[c]; td.classList.add("tip"); }
+        else if (r[c].length > 40 || /[\r\n\t]/.test(r[c])) td.title = r[c];
         tr.appendChild(td);
       }
       frag.appendChild(tr);

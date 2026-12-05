@@ -188,6 +188,17 @@ CtsvEditor.sln
 > - Also fixed: after Go To, typing goes straight into the cell (focus used to stay on the grid, not the cell).
 > - **Follow-up**: Edit → **Insert Row** (an empty row above the topmost selected row, or above the first data row from the title row) and **Insert Column** (an empty column left of the leftmost selected column); each is one undo step, and with filters on the new row is shown. The toolbar swaps Undo/Redo for Delete Column(s) (Undo and Redo stay in the Edit menu and on Ctrl+Z / Ctrl+Y). Move Column(s) Left / Right and Rename Column Title left the Edit menu; they're still in the column header's right-click menu, by dragging headers, and by double-clicking a header.
 > - **Hide the toolbar**: View → Show Toolbar, or a small chevron (⌃/⌄) at the right end of the menu bar, like the ribbon's collapse button. The choice is remembered between runs (settings.json, `ShowToolbar`).
+### After 1.1 — Thicker scroll bars
+- **Scroll bars twice as thick**: 24 px instead of the Fluent theme's 12. The thumb is 8 px at rest instead of 4, and 16 px under the mouse, where the arrows and track fade in. The theme's sizes are fixed inside its template, so App.xaml has its own scroll bar style that copies the theme's look and animation and takes its colours from the theme (light, dark, high contrast). It applies to every window. (A minimum thumb length was tried for huge files, but WPF's Track clips the thumb rather than honouring it.)
+
+### After 1.1 — Security Answers as Password tooltips in HTML export
+- **Rule**: when a column titled "Security Answers" is directly followed by one titled "Password" (titles compared ignoring case and surrounding spaces), Export to HTML leaves Security Answers out. Every row where both cells have text gets the answers as the Password cell's tooltip. If there are several such pairs, each one is handled.
+> **As built:** `HtmlExporter.PlanColumns` decides which columns are shown and where tooltips come from. The page's data has only the shown columns, plus a `tips` list of [row, cell, text] entries. So the hidden answers aren't searchable or sortable, but they are still in the file (the tooltip needs them). Cells with such a tooltip have a dotted underline and a help cursor. If a frozen first column was hidden, the first shown column is frozen instead. After exporting, the message says the column was left out.
+
+### After 1.1 — Shaded alternate rows
+- **Every other row is faintly shaded**, in the editor and in exported HTML.
+> **As built:** the editor uses a faint wash over the grid's own background (`Ctsv.AlternateRow`: 4% black in light, 5% white in dark), set by an AlternationIndex trigger on the row style. The Fluent row template draws a fixed transparent background and ignores the row's Background, so rows use WPF's standard row template (`RowTemplate` in MainWindow.xaml). As a side effect, the inline title row's tint (Freeze Top Row off) now shows too. The stripes follow position in the grid, so with filters or sorting they stay even. Frozen first-column cells, row numbers and selected cells keep their own colours. In exported HTML, rows are striped by their position in the list shown (`tr.alt`), so the stripes follow search and sorting and stay put while scrolling.
+
 ## Testing
 - **Parser tests**: RFC 4180 edge cases, embedded line breaks, BOMs, mixed line endings, empty fields, very long fields.
 - **Ragged-row tests** (R2): short and long rows are reported correctly, and padding brings all rows to the widest width without losing data.

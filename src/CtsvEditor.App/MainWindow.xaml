@@ -27,6 +27,29 @@
                 </Trigger>
             </ControlTemplate.Triggers>
         </ControlTemplate>
+        <!-- Rows: WPF's standard row template. The Fluent theme's draws a fixed transparent background, which would
+             ignore the every-other-row shading (and the inline title row's tint). -->
+        <ControlTemplate x:Key="RowTemplate" TargetType="DataGridRow">
+            <Border x:Name="DGR_Border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}" SnapsToDevicePixels="True">
+                <SelectiveScrollingGrid>
+                    <SelectiveScrollingGrid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </SelectiveScrollingGrid.ColumnDefinitions>
+                    <SelectiveScrollingGrid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </SelectiveScrollingGrid.RowDefinitions>
+                    <DataGridCellsPresenter Grid.Column="1" ItemsPanel="{TemplateBinding ItemsPanel}"
+                                            SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                    <DataGridDetailsPresenter Grid.Row="1" Grid.Column="1" Visibility="{TemplateBinding DetailsVisibility}"
+                                              SelectiveScrollingGrid.SelectiveScrollingOrientation="{Binding AreRowDetailsFrozen, RelativeSource={RelativeSource AncestorType=DataGrid}, Converter={x:Static DataGrid.RowDetailsScrollingConverter}, ConverterParameter={x:Static SelectiveScrollingOrientation.Vertical}}" />
+                    <DataGridRowHeader Grid.RowSpan="2" SelectiveScrollingGrid.SelectiveScrollingOrientation="Vertical"
+                                       Visibility="{Binding HeadersVisibility, RelativeSource={RelativeSource AncestorType=DataGrid}, Converter={x:Static DataGrid.HeadersVisibilityConverter}, ConverterParameter={x:Static DataGridHeadersVisibility.Row}}" />
+                </SelectiveScrollingGrid>
+            </Border>
+        </ControlTemplate>
         <ContextMenu x:Key="ColumnHeaderMenu" x:Shared="False">
             <MenuItem Header="Sort _A → Z" Click="HeaderSortAscending_Click" />
             <MenuItem Header="Sort _Z → A" Click="HeaderSortDescending_Click" />
@@ -258,6 +281,7 @@
                       SelectionUnit="CellOrRowHeader"
                       ClipboardCopyMode="ExcludeHeader"
                       GridLinesVisibility="All"
+                      AlternationCount="2"
                       HorizontalGridLinesBrush="{DynamicResource Ctsv.GridLine}"
                       VerticalGridLinesBrush="{DynamicResource Ctsv.GridLine}"
                       HeadersVisibility="All"

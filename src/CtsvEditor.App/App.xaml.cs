@@ -4,6 +4,9 @@ namespace CtsvEditor.App;
 
 public partial class App : Application
 {
+    /// <summary>Thickness of every scroll bar (App.xaml): twice the Fluent theme's 12.</summary>
+    public const double ScrollBarThickness = 24;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);

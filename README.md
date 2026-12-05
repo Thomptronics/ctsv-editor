@@ -29,7 +29,8 @@ and that folder.
 - **Opens `.csv` and `.tsv` files**, each in its own tab. Open several at once, drag them onto the window, or pass
   them on the command line. The extension decides the delimiter: commas for `.csv`, tabs for `.tsv`.
 - **Start a new one** with **File → New**: a blank sheet of 16 columns × 32 rows that grows as you paste into it.
-- **Grid with row numbers and column titles.** The first row of the file is always the column titles.
+- **Grid with row numbers and column titles.** The first row of the file is always the column titles. Every other
+  row is faintly shaded (in exported pages too), so it's easier to follow a row across.
 - **Freeze the top row and/or the first column** (View menu or toolbar). Frozen parts are shaded, larger and bold.
 - **Hide the toolbar** with View → Show Toolbar or the small chevron at the right end of the menu bar.
 - **Edit cells** (double-click, F2 or just type), cut, copy and paste (plain text only), and clear cells.

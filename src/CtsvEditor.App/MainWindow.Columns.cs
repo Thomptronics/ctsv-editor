@@ -275,7 +275,7 @@ public partial class MainWindow
     {
         var p = Mouse.GetPosition(Grid);
         double left = Grid.RowHeaderActualWidth + (Grid.FrozenColumnCount > 0 && ColumnAt(0) is { } first ? first.ActualWidth : 0);
-        double right = Grid.ActualWidth - SystemParameters.VerticalScrollBarWidth;
+        double right = Grid.ActualWidth - App.ScrollBarThickness;
         if (p.X < left + AutoScrollZone) scroller.LineLeft();
         else if (p.X > right - AutoScrollZone) scroller.LineRight();
         else return;
@@ -315,7 +315,7 @@ public partial class MainWindow
         _columnDropIndex = index;
         Canvas.SetTop(ColumnDropIndicator, 0);
         Canvas.SetLeft(ColumnDropIndicator, Math.Max(0, x - ColumnDropIndicator.Width / 2));
-        ColumnDropIndicator.Height = Math.Max(0, Grid.ActualHeight - SystemParameters.HorizontalScrollBarHeight);
+        ColumnDropIndicator.Height = Math.Max(0, Grid.ActualHeight - App.ScrollBarThickness);
     }
 
     /// <summary>The column headers on screen, left to right, with their position in the grid.</summary>

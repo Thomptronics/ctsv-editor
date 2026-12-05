@@ -14,6 +14,7 @@ public static class ThemeKeys
     public const string HeaderBackground = "Ctsv.HeaderBackground";
     public const string HeaderSelected = "Ctsv.HeaderSelected";
     public const string FrozenBackground = "Ctsv.FrozenBackground";
+    public const string AlternateRow = "Ctsv.AlternateRow";
     public const string Accent = "Ctsv.Accent";
     public const string Warning = "Ctsv.Warning";
     public const string LoadingOverlay = "Ctsv.LoadingOverlay";
@@ -73,6 +74,8 @@ public static class ThemeManager
         r[ThemeKeys.HeaderBackground] = Brush(IsDark ? "#FF262626" : "#FFF7F7F7");
         // Frozen title row and first column: a faint blue-grey tint so they read as "pinned".
         r[ThemeKeys.FrozenBackground] = Brush(IsDark ? "#FF263445" : "#FFE5EDF6");
+        // Every other row: a faint wash over the grid's own background, so rows are easier to follow across.
+        r[ThemeKeys.AlternateRow] = Brush(IsDark ? "#0DFFFFFF" : "#0A000000");
         r[ThemeKeys.HeaderSelected] = Brush(IsDark ? "#FF2F4A63" : "#FFCCE4F7");
         r[ThemeKeys.Accent] = Brush(IsDark ? "#FF4CA6FF" : "#FF0078D4");
         r[ThemeKeys.Warning] = Brush(IsDark ? "#FFFFB84D" : "#FFD08000");

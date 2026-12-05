@@ -213,7 +213,7 @@ public partial class MainWindow
         _dropViewIndex = index;
         Canvas.SetLeft(DropIndicator, 0);
         Canvas.SetTop(DropIndicator, Math.Max(0, y - DropIndicator.Height / 2));
-        DropIndicator.Width = Math.Max(0, Grid.ActualWidth - SystemParameters.VerticalScrollBarWidth);
+        DropIndicator.Width = Math.Max(0, Grid.ActualWidth - App.ScrollBarThickness);
     }
 
     private List<DataGridRow> RealizedRows()

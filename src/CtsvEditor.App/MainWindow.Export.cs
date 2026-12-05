@@ -69,8 +69,11 @@ public partial class MainWindow
         }
 
         _vm.StatusMessage = $"Exported {rowCount:N0} rows to {Path.GetFileName(path)}";
+        string tipNote = HtmlExporter.PlanColumns(doc).TooltipFrom.Count > 0
+            ? $"The \"{HtmlExporter.SecurityAnswersTitle}\" column is left out; its answers show as tooltips on the \"{HtmlExporter.PasswordTitle}\" cells.\n\n"
+            : "";
         if (MessageBox.Show(this,
-                $"Exported {rowCount:N0} rows to \"{Path.GetFileName(path)}\".\n\nOpen it in your web browser now?",
+                $"Exported {rowCount:N0} rows to \"{Path.GetFileName(path)}\".\n\n{tipNote}Open it in your web browser now?",
                 "Export to HTML", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
         {
             try
