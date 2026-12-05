@@ -124,6 +124,60 @@ public class ExportTests
         }
     }
 
+    // ----- Security Answers become tooltips on Password -----
+
+    private static List<(int Row, int Cell, string Text)> Tips(JsonElement data) =>
+        data.GetProperty("tips").EnumerateArray()
+            .Select(t => (t[0].GetInt32(), t[1].GetInt32(), t[2].GetString()!)).ToList();
+
+    [Fact]
+    public void Security_answers_before_password_are_hidden_and_become_its_tooltips()
+    {
+        var doc = Doc("Site,Security Answers,Password,Notes\n" +
+                      "a.com,Pet: Rex,pw1,x\n" +      // both: tooltip
+                      "b.com,,pw2,y\n" +              // no answers: no tooltip
+                      "c.com,Pet: Tom,,z\n" +         // no password: no tooltip
+                      "d.com,\"Q1: A\nQ2: B\",pw4,w\n");
+        var data = Data(HtmlExporter.Build(doc, All(doc), When));
+
+        Assert.Equal(["Site", "Password", "Notes"], data.GetProperty("columns").EnumerateArray().Select(e => e.GetString()));
+        var rows = data.GetProperty("rows").EnumerateArray().ToList();
+        Assert.Equal(4, rows[0].GetArrayLength());   // row number + 3 shown cells
+        Assert.Equal("pw1", rows[0][2].GetString());
+        Assert.Equal([(0, 2, "Pet: Rex"), (3, 2, "Q1: A\nQ2: B")], Tips(data));
+        Assert.DoesNotContain(rows.SelectMany(r => r.EnumerateArray()), e => e.ValueKind == JsonValueKind.String && e.GetString() == "Pet: Tom");
+    }
+
+    [Theory]
+    [InlineData("Password,Security Answers,Notes\np,a,n\n")]       // wrong order
+    [InlineData("Security Answers,Notes,Password\na,n,p\n")]       // not next to each other
+    [InlineData("Security Answers,Notes\na,n\n")]                  // no Password column
+    public void Without_the_pair_every_column_is_shown_and_there_are_no_tooltips(string csv)
+    {
+        var doc = Doc(csv);
+        var data = Data(HtmlExporter.Build(doc, All(doc), When));
+        Assert.Equal(doc.ColumnCount, data.GetProperty("columns").GetArrayLength());
+        Assert.Empty(Tips(data));
+    }
+
+    [Fact]
+    public void Pair_titles_ignore_case_and_spaces_and_follow_exported_rows()
+    {
+        var doc = Doc(" security answers ,PASSWORD\nA1,P1\nA2,P2\nA3,P3\n");
+        var data = Data(HtmlExporter.Build(doc, [new ExportRow(3, doc.Rows[2])], When));   // e.g. filtered
+        Assert.Equal(["PASSWORD"], data.GetProperty("columns").EnumerateArray().Select(e => e.GetString()));
+        Assert.Equal([(0, 1, "A3")], Tips(data));
+    }
+
+    [Fact]
+    public void Frozen_first_column_is_the_first_shown_column()
+    {
+        var doc = Doc("Security Answers,Password,Site\na,p,s\n");
+        var data = Data(HtmlExporter.Build(doc, All(doc), When, freezeFirstColumn: true));
+        Assert.True(data.GetProperty("freezeFirstColumn").GetBoolean());
+        Assert.Equal("Password", data.GetProperty("columns")[0].GetString());
+    }
+
     private static int CountOf(string s, string part)
     {
         int n = 0;

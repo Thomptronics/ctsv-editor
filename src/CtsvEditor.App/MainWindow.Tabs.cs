@@ -315,7 +315,15 @@ public partial class MainWindow
             new Setter(FontSizeProperty, FrozenFontSize), new Setter(FontWeightProperty, FontWeights.SemiBold),   // like the frozen titles
             new Setter(TemplateProperty, FindResource("FrozenCellTemplate")));
         // The row header keeps its own template from MainWindow.xaml (the theme's doesn't show row numbers).
-        Grid.RowStyle = ThemeManager.Derive(typeof(DataGridRow), "DefaultDataGridRowStyle", null, noMinHeight);
+        var rowStyle = ThemeManager.Derive(typeof(DataGridRow), "DefaultDataGridRowStyle", null, noMinHeight,
+            new Setter(TemplateProperty, FindResource("RowTemplate")));   // one that draws the row's Background
+        // Every other row faintly shaded. The theme's row style sets its own background, which would override
+        // the grid's AlternatingRowBackground, so the stripe is a trigger here. (The inline title row's own
+        // background is set directly on it, so it still wins.)
+        var stripe = new Trigger { Property = ItemsControl.AlternationIndexProperty, Value = 1 };
+        stripe.Setters.Add(new Setter(BackgroundProperty, new DynamicResourceExtension(ThemeKeys.AlternateRow)));
+        rowStyle.Triggers.Add(stripe);
+        Grid.RowStyle = rowStyle;
         ApplyFrozenColumns();
     }
 
