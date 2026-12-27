@@ -107,6 +107,18 @@ public class ExportTests
     }
 
     [Fact]
+    public void Web_addresses_reach_the_viewer_unchanged_and_only_https_is_linked()
+    {
+        var doc = Doc("Site\n\"https://example.com/a?b=1&c='2'\"\n");
+        string html = HtmlExporter.Build(doc, All(doc), When);
+
+        Assert.Equal("https://example.com/a?b=1&c='2'", Data(html).GetProperty("rows")[0][1].GetString());
+        // The links themselves are made by the page's script.
+        Assert.Contains(@"var LINK = /^(\s*)(https:\/\/", html);
+        Assert.Contains("a.rel = \"noopener noreferrer\"", html);
+    }
+
+    [Fact]
     public void Save_writes_utf8_without_bom()
     {
         var doc = Doc("A\né\n");
@@ -122,6 +134,73 @@ public class ExportTests
         {
             File.Delete(path);
         }
+    }
+
+    // ----- Converting a file (command line) -----
+
+    private static string TempDir()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "ctsv-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+
+    [Theory]
+    [InlineData("people.csv", "Name,City\r\nAnn,Oslo\r\nBo,Rome\r\n")]
+    [InlineData("people.TSV", "Name\tCity\r\nAnn\tOslo\r\nBo\tRome\r\n")]
+    public void Convert_file_writes_html_next_to_the_input_by_default(string name, string text)
+    {
+        string dir = TempDir();
+        try
+        {
+            string input = Path.Combine(dir, name);
+            File.WriteAllText(input, text);
+            var (doc, output) = HtmlExporter.ConvertFile(input, null, When);
+
+            Assert.Equal(Path.Combine(dir, "people.html"), output);
+            Assert.Equal(2, doc.Rows.Count);
+            var data = Data(File.ReadAllText(output));
+            Assert.Equal(["Name", "City"], data.GetProperty("columns").EnumerateArray().Select(e => e.GetString()));
+            Assert.Equal("Rome", data.GetProperty("rows")[1][2].GetString());
+            Assert.False(File.Exists(output + ".tmp"));
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [Fact]
+    public void Convert_file_writes_to_a_given_output_and_replaces_it()
+    {
+        string dir = TempDir();
+        try
+        {
+            string input = Path.Combine(dir, "a.csv"), output = Path.Combine(dir, "out", "page.html");
+            Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+            File.WriteAllText(input, "X\n1\n");
+            File.WriteAllText(output, "old");
+            var (_, written) = HtmlExporter.ConvertFile(input, output, When, freezeFirstColumn: true);
+
+            Assert.Equal(output, written);
+            Assert.True(Data(File.ReadAllText(output)).GetProperty("freezeFirstColumn").GetBoolean());
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [Fact]
+    public void Convert_file_refuses_other_file_types_missing_files_and_overwriting_the_input()
+    {
+        string dir = TempDir();
+        try
+        {
+            string txt = Path.Combine(dir, "notes.txt"), csv = Path.Combine(dir, "a.csv");
+            File.WriteAllText(txt, "x");
+            File.WriteAllText(csv, "X\n1\n");
+            Assert.Throws<UnsupportedFileTypeException>(() => HtmlExporter.ConvertFile(txt, null, When));
+            Assert.Throws<FileNotFoundException>(() => HtmlExporter.ConvertFile(Path.Combine(dir, "missing.csv"), null, When));
+            Assert.Throws<ArgumentException>(() => HtmlExporter.ConvertFile(csv, Path.Combine(dir, "A.CSV"), When));
+            Assert.Equal("X\n1\n", File.ReadAllText(csv));
+            Assert.False(File.Exists(Path.Combine(dir, "notes.html")));
+        }
+        finally { Directory.Delete(dir, recursive: true); }
     }
 
     // ----- Security Answers become tooltips on Password -----

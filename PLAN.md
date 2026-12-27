@@ -199,6 +199,14 @@ CtsvEditor.sln
 - **Every other row is faintly shaded**, in the editor and in exported HTML.
 > **As built:** the editor uses a faint wash over the grid's own background (`Ctsv.AlternateRow`: 4% black in light, 5% white in dark), set by an AlternationIndex trigger on the row style. The Fluent row template draws a fixed transparent background and ignores the row's Background, so rows use WPF's standard row template (`RowTemplate` in MainWindow.xaml). As a side effect, the inline title row's tint (Freeze Top Row off) now shows too. The stripes follow position in the grid, so with filters or sorting they stay even. Frozen first-column cells, row numbers and selected cells keep their own colours. In exported HTML, rows are striped by their position in the list shown (`tr.alt`), so the stripes follow search and sorting and stay put while scrolling.
 
+### After 1.2 — HTML export from the command line
+- `CtsvEditor.exe --export-html <input.csv|.tsv> [<output.html>] [--freeze-first-column]` converts without opening a window, for batch files. The output defaults to the input's name with `.html` in the same folder, and replaces an existing file. Exit code 0 means converted, 1 failed, 2 wrong command line. `/?` or `--help` shows usage.
+> **As built:** `App.OnStartup` hands such command lines to `CommandLine` before any window or theme is created. Anything else opens the editor as before. The conversion itself is `HtmlExporter.ConvertFile` in Core (tested): it loads like the editor does (detection plus the Settings fallback code page, ragged rows padded with a note), exports every row, and refuses to overwrite the input. The exe is a Windows app, so it attaches to the console of the batch file or prompt that ran it to print messages, unless output is redirected. Options accept `--`, `-` or `/`. Checked from a real batch file in a console window: messages, exit codes, redirection, spaces in paths, and no lingering process.
+
+### After 1.2 — Links in the HTML export
+- In the exported page, a cell that starts with `https://` is a link that opens that address in a new tab.
+> **As built:** the page's script makes the links as it draws rows (`fillCell`), so the data, search and sorting are unchanged. The address ends at the first space or line break, and text after it stays plain. Only `https://` is linked (any letter case); an address the browser can't parse stays text.
+
 ## Testing
 - **Parser tests**: RFC 4180 edge cases, embedded line breaks, BOMs, mixed line endings, empty fields, very long fields.
 - **Ragged-row tests** (R2): short and long rows are reported correctly, and padding brings all rows to the widest width without losing data.

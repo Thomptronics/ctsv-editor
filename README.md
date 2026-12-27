@@ -47,7 +47,8 @@ and that folder.
   file's encoding can't hold, Save offers to switch to UTF-8.
 - **Save As CSV or TSV** to convert between the two (see below).
 - **Export to HTML:** a single, self-contained web page that anyone can open in a browser, with search, sorting and
-  the frozen first column if you had one.
+  the frozen first column if you had one. Cells that start with `https://` become links. It also works from a batch
+  file, without opening a window (see below).
 - **Light and dark themes** that follow Windows, or pick one. Zoom the grid text in and out.
 - **Notices outside changes:** if another program changes an open file, you're offered a reload.
 
@@ -62,6 +63,29 @@ Use **File → Save As** and choose the other type.
   any `"` inside a cell is doubled (`""`).
 
 The original file isn't changed; the new file opens in its place.
+
+### Converting to HTML from a batch file or the command line
+
+```bat
+CtsvEditor.exe --export-html "C:\Data\inventory.csv"
+```
+
+This writes `C:\Data\inventory.html`: same folder and name, with an `.html` extension. It replaces the file if it's
+already there. No window opens. Optional extras:
+
+- A second file name sets where the page goes: `CtsvEditor.exe --export-html inventory.tsv "D:\Reports\stock.html"`
+- `--freeze-first-column` keeps the first column in place when scrolling sideways in the page.
+
+A message saying what was exported, or why it failed, is printed to the console. The exit code (`%ERRORLEVEL%`) is
+**0** when converted, **1** if it failed (file not found, not a `.csv`/`.tsv`, can't write the page), and **2** for a
+wrong command line. Batch files wait for each conversion to finish. To convert every CSV file in a folder:
+
+```bat
+for %%f in (*.csv) do CtsvEditor.exe --export-html "%%f"
+```
+
+`CtsvEditor.exe /?` shows this help. Files without a byte-order mark that aren't valid UTF-8 are read with the
+fallback encoding chosen in Settings, as in the editor.
 
 ## Keyboard shortcuts
 

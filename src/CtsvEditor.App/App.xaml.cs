@@ -10,6 +10,12 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // CtsvEditor.exe --export-html file.csv [out.html]: convert without opening a window (batch files, scripts).
+        if (CommandLine.IsCommand(e.Args))
+        {
+            Shutdown(CommandLine.Run(e.Args));
+            return;
+        }
         ThemeManager.Apply(AppSettings.Load().Theme);
         FileAssociations.RefreshIfMoved();
         var window = new MainWindow();
