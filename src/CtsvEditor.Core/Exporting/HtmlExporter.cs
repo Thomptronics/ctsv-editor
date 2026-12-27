@@ -14,6 +14,7 @@ public readonly record struct ExportRow(int Number, CsvRow Row);
 /// as JSON, and a small script shows it with a frozen header row, row numbers, search and click-to-sort.
 /// The first column can be frozen too, as in the editor. Frozen parts use slightly larger text on a tinted background.
 /// Nothing is loaded from elsewhere, and cell text is only ever shown as text, never run as HTML or script.
+/// A web address at the start of a cell (https:// only) is a link that opens in a new tab.
 /// <para>
 /// One special rule: a column titled "Security Answers" directly followed by one titled "Password" is left out of
 /// the page, and each Password cell shows that row's Security Answers as its tooltip (when both cells have text).
@@ -45,6 +46,31 @@ public static class HtmlExporter
         string temp = path + ".tmp";
         File.WriteAllText(temp, html, new UTF8Encoding(false));
         File.Move(temp, path, overwrite: true);
+    }
+
+    /// <summary>Where a converted file goes by default: next to the input, same name, .html extension.</summary>
+    public static string DefaultOutputPath(string inputPath) => Path.ChangeExtension(Path.GetFullPath(inputPath), ".html");
+
+    /// <summary>
+    /// Loads a .csv or .tsv file and exports all its rows to an HTML page, as Export to HTML does, without opening
+    /// the editor (the command-line conversion). An existing output file is replaced. Returns the loaded document and
+    /// the full output path.
+    /// </summary>
+    /// <param name="outputPath">The page to write; null means <see cref="DefaultOutputPath"/>.</param>
+    /// <param name="fallback">Encoding for files with no byte-order mark that aren't valid UTF-8 (Windows-1252 if null).</param>
+    /// <exception cref="UnsupportedFileTypeException">The input isn't a .csv or .tsv file.</exception>
+    /// <exception cref="ArgumentException">The output path is the input file itself.</exception>
+    public static (CsvDocument Document, string OutputPath) ConvertFile(string inputPath, string? outputPath, DateTime exportedAt,
+        Encoding? fallback = null, bool freezeFirstColumn = false)
+    {
+        string input = Path.GetFullPath(inputPath);
+        string output = outputPath is null ? DefaultOutputPath(input) : Path.GetFullPath(outputPath);
+        if (string.Equals(input, output, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("The HTML file can't replace the file being converted.", nameof(outputPath));
+
+        var doc = DocumentLoader.Load(input, encoding: null, fallback);
+        Save(output, doc, doc.Rows.Select((row, i) => new ExportRow(i + 1, row)), exportedAt, freezeFirstColumn);
+        return (doc, output);
     }
 
     public const string SecurityAnswersTitle = "Security Answers";
@@ -160,6 +186,8 @@ public static class HtmlExporter
   tbody tr:hover td.frozen { background: var(--hover); }
   tr.spacer td { border: 0; padding: 0; height: auto; background: none !important; }
   td.tip { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; cursor: help; }
+  td a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  td a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .arrow { color: var(--accent); }
   .empty { padding: 24px; color: var(--muted); }
   footer { padding: 4px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
@@ -215,6 +243,18 @@ public static class HtmlExporter
 
   function firstLine(s) { var i = s.search(/[\r\n]/); return i < 0 ? s : s.slice(0, i); }
   function shown(s) { return s.replace(/\r\n|\r|\n/g, " ⏎ ").replace(/\t/g, " "); }
+
+  // A cell that starts with https:// becomes a link to that address, opened in a new tab. The address ends at the
+  // first space or line break; any text after it stays plain text. Only https is ever linked.
+  var LINK = /^(\s*)(https:\/\/\S*[^\s,;])([\s\S]*)$/i;
+  function fillCell(td, s) {
+    var m = LINK.exec(s), url = null;
+    if (m) { try { url = new URL(m[2]); } catch (e) { } }      // not a usable address: show it as text
+    if (!url) { td.textContent = shown(s); return; }
+    var a = document.createElement("a");
+    a.href = url.href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = m[2];
+    td.append(shown(m[1]), a, shown(m[3]));
+  }
 
   function renderHead() {
     cols.forEach(function (name, c) {
@@ -281,7 +321,7 @@ public static class HtmlExporter
       if (i % 2) tr.className = "alt";
       var n = document.createElement("td"); n.className = "num"; n.textContent = r[0].toLocaleString(); tr.appendChild(n);
       for (var c = 1; c < r.length; c++) {
-        var td = document.createElement("td"); td.textContent = shown(r[c]);
+        var td = document.createElement("td"); fillCell(td, r[c]);
         if (frozen && c === 1) td.className = "frozen";
         if (tips && tips[c] !== undefined) { td.title = tips[c]; td.classList.add("tip"); }
         else if (r[c].length > 40 || /[\r\n\t]/.test(r[c])) td.title = r[c];
