@@ -31,6 +31,10 @@ public static class ThemeManager
 
     public static bool IsDark { get; private set; }
 
+    /// <summary>A cell found by Find: amber with black text, which stands out in both themes.</summary>
+    public static Brush MatchBackground { get; } = Brush("#FFFFC83D");
+    public static Brush MatchForeground { get; } = Brush("#FF000000");
+
     /// <summary>Raised after the theme's resources change (a new choice, or Windows switching light/dark).</summary>
     public static event EventHandler? Changed;
 

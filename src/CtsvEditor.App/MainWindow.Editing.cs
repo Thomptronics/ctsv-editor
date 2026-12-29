@@ -30,6 +30,7 @@ public partial class MainWindow
             SelectRows(e.Command.AffectedRows);
         }
         if (kind.HasFlag(EditKind.Titles)) UpdateColumnHeaders();
+        ShowMatchHighlight(false);   // an edit, undo or redo: the cell may no longer match
         _vm.RefreshDocumentState();
         _vm.StatusMessage = "";
     }

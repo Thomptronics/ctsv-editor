@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using CtsvEditor.Core;
 using CtsvEditor.Core.Data;
@@ -43,6 +44,7 @@ public partial class MainWindow : IFindHost
         };
         Grid.SelectedCellsChanged += (_, _) =>
         {
+            ShowMatchHighlight(false);   // moved off the found cell (Find turns it back on for the next match)
             _statsTimer.Stop();
             _statsTimer.Start();
         };
@@ -50,7 +52,11 @@ public partial class MainWindow : IFindHost
     }
 
     /// <summary>Called when a different document is shown (another tab, or a file reloaded).</summary>
-    private void OnDocumentShown() => _findWindow?.SetColumns(ColumnDisplayNames());
+    private void OnDocumentShown()
+    {
+        ShowMatchHighlight(false);
+        _findWindow?.SetColumns(ColumnDisplayNames());
+    }
 
     private List<string> ColumnDisplayNames()
     {
@@ -136,6 +142,7 @@ public partial class MainWindow : IFindHost
     {
         if (Doc is null || _rows is null) return "";
         CommitEdits();
+        ShowMatchHighlight(false);
         _lastSearch = options;
         var matcher = new CellMatcher(options);
         var columns = SearchColumns(options);
@@ -166,6 +173,8 @@ public partial class MainWindow : IFindHost
                 var row = (CsvRow)_rows[r + first]!;
                 if (!matcher.IsMatch(row[c])) continue;
                 SelectCell(r + first, c);
+                ShowMatchHighlight(true);
+                KeepMatchUncovered(row, c);
                 string where = $"Found in {RowLabel(r + first)}, column {ColumnNames.Letter(c)}.";
                 return wrapped ? $"{where} (Search wrapped around.)" : where;
             }
@@ -175,6 +184,47 @@ public partial class MainWindow : IFindHost
             return "The regular expression took too long. Try a simpler pattern.";
         }
         return NotFoundMessage();
+    }
+
+    // The selection brushes the theme uses for cells: in the focused grid, and while another window (Find) has focus.
+    private static readonly object[] s_selectedBackgrounds =
+        ["DataGridRowSelectedBackgroundThemeBrush", SystemColors.HighlightBrushKey, SystemColors.InactiveSelectionHighlightBrushKey];
+
+    private static readonly object[] s_selectedForegrounds =
+        ["DataGridRowSelectedForegroundThemeBrush", SystemColors.HighlightTextBrushKey, SystemColors.InactiveSelectionHighlightTextBrushKey];
+
+    private bool _matchHighlighted;
+
+    /// <summary>
+    /// Shows the selected cell in the match colour instead of the selection colour. Find selects exactly the found
+    /// cell, so swapping the grid's selection brushes highlights just that cell, wherever it scrolls to. It ends when
+    /// the selection changes.
+    /// </summary>
+    private void ShowMatchHighlight(bool on)
+    {
+        if (on == _matchHighlighted) return;
+        _matchHighlighted = on;
+        foreach (var key in s_selectedBackgrounds) Swap(key, ThemeManager.MatchBackground);
+        foreach (var key in s_selectedForegrounds) Swap(key, ThemeManager.MatchForeground);
+
+        void Swap(object key, Brush brush)
+        {
+            if (on) Grid.Resources[key] = brush;
+            else Grid.Resources.Remove(key);
+        }
+    }
+
+    /// <summary>Moves the Find window aside if it covers the found cell, once the grid has scrolled to it.</summary>
+    private void KeepMatchUncovered(CsvRow row, int column)
+    {
+        if (_findWindow is not { IsVisible: true } find) return;
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            if (!find.IsVisible || !_matchHighlighted || ColumnAt(column) is not { } col) return;
+            if (Grid.ItemContainerGenerator.ContainerFromItem(row) is DataGridRow container
+                && col.GetCellContent(container)?.Parent is DataGridCell { IsVisible: true } cell)
+                find.MoveClearOf(cell);
+        });
     }
 
     private string NotFoundMessage() =>
