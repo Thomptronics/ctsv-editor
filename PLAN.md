@@ -207,6 +207,10 @@ CtsvEditor.sln
 - In the exported page, a cell that starts with `https://` is a link that opens that address in a new tab.
 > **As built:** the page's script makes the links as it draws rows (`fillCell`), so the data, search and sorting are unchanged. The address ends at the first space or line break, and text after it stays plain. Only `https://` is linked (any letter case); an address the browser can't parse stays text.
 
+### After 1.3 — Find highlights the matching cell
+- The cell Find lands on is shown in amber with black text, in both themes, until the selection moves or the document is edited. The Find window moves aside if it covers the match.
+> **As built:** Find already selected the match, but in the ordinary (or inactive, while the Find window has focus) selection colour. `ShowMatchHighlight` swaps the grid's selection brushes while the found cell is the selection, so nothing has to follow recycled rows. `FindReplaceWindow.MoveClearOf` makes the shortest move that uncovers the cell. Checked in the app: light and dark, frozen first column, matches under the Find window, no match, selecting another cell, Replace All.
+
 ## Testing
 - **Parser tests**: RFC 4180 edge cases, embedded line breaks, BOMs, mixed line endings, empty fields, very long fields.
 - **Ragged-row tests** (R2): short and long rows are reported correctly, and padding brings all rows to the widest width without losing data.

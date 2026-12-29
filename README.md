@@ -38,7 +38,8 @@ and that folder.
   place. Edit → Insert Row adds an empty row above the current one, and Insert Column an empty column to its left.
 - **Paste anything:** if what you paste reaches past the last row or column, rows and columns are added to fit.
 - **Undo and redo** for every change, including paste, sort, Replace All and moving or deleting rows and columns.
-- **Find and Replace** with match case, whole cell, regular expressions and "this column only"; **Go To** a row.
+- **Find and Replace** with match case, whole cell, regular expressions and "this column only". The
+  matching cell is highlighted in amber. **Go To** a row.
 - **Sort** by up to three columns (text, number or date), and **filter** rows by a condition on any column.
 - **Ragged files are repaired:** if rows have different numbers of cells, you're told which, and short rows are
   padded so nothing is lost.
